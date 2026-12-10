@@ -95,6 +95,7 @@ export default function BeastDetail() {
           className="montd-detail__side"
           rows={[
             { label: 'Element', value: names?.elementEn[b.element] ?? b.element },
+            ...(b.released ? [{ label: 'Released', value: b.releasedVia ? `${b.released} · ${b.releasedVia}` : b.released }] : []),
             { label: 'Summon time', value: `${b.summon.time ?? '—'}s` },
             { label: 'Uses per battle', value: b.summon.stock ?? '—' },
             { label: 'First wait', value: sec(b.summon.standby) },

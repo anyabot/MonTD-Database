@@ -32,8 +32,10 @@ export interface Character {
   id: number;
   skins: number[];
   first: string;
-  /** release date (YYYY-MM-DD): first featured by a gacha or sold/awarded by a shop; absent when not known */
+  /** release date (YYYY-MM-DD) and how it was first obtained: from the release list, else the first gacha that
+   *  featured it or shop that sold it; absent when not known */
   released?: string;
+  releasedVia?: string;
   battle?: string;
   poses?: string[];
   voices?: string[];
@@ -352,6 +354,8 @@ export interface Shop {
 export interface Beast {
   id: number;
   name: string;
+  released?: string;
+  releasedVia?: string;
   nameEn?: string;
   title: string;
   titleEn?: string;

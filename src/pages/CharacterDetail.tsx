@@ -210,6 +210,7 @@ export default function CharacterDetail() {
             }] : []),
             ...(c.tribe ? [{ label: 'Species', value: c.tribeEn ? `${c.tribeEn} · ${c.tribe}` : c.tribe }] : []),
             ...(c.traits?.length ? [{ label: 'Traits', value: (c.traitsEn ?? c.traits).join(', ') }] : []),
+            ...(c.released ? [{ label: 'Released', value: c.releasedVia ? `${c.released} · ${c.releasedVia}` : c.released }] : []),
             ...(c.cost != null ? [{ label: 'Cost', value: `${c.cost} (card ${c.cardCost ?? 0} + class ${(c.cost ?? 0) - (c.cardCost ?? 0)})` }] : []),
             ...(cls ? [{ label: 'Block', value: cls.block }] : []),
             ...(c.subSkillSlots ? [{ label: 'Sub skill slots', value: c.subSkillSlots }] : []),
