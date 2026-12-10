@@ -1,6 +1,6 @@
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { EntityPreview, SiteShell, homeLink, routerLinks, type HubMenuGroup, type NavIconName } from '@altterisk/game-hub';
-import { HUB_GAME, SITE_NAME } from './data';
+import { HUB_GAME } from './data';
 import { charQuerySuggest, loadPreview, previewKey, renderPreview, searchEntries } from './hubExtras';
 import { LIST_META } from './meta';
 import { usePageMeta } from './usePageMeta';
@@ -39,7 +39,7 @@ export default function App() {
   return (
     <SiteShell
       game={HUB_GAME}
-      logo={<span className="montd-logo">{SITE_NAME}</span>}
+      logo={<img src="/logo.png" alt="" />}
       renderHomeLink={homeLink(Link, 'to')}
       nav={NAV.map(([href, label]) => (
         <Link key={href} to={href} className="hub-bar__link" aria-current={isActive(pathname, href) ? 'page' : undefined}>{label}</Link>

@@ -1,77 +1,222 @@
 import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { EmptyState, ListToolbar, LoadState, Pager, SearchBox, UrlTabs } from '@altterisk/game-hub';
+import { EmptyState, ListToolbar, LoadState, Pager, SearchBox } from '@altterisk/game-hub';
 import { paginate } from '@altterisk/game-hub/filters';
-import { STAGE_CATEGORY, img, useEnemies, useStages } from '../data';
+import { useJson } from '@altterisk/game-hub/data';
+import { img, loader, useArt, useEnemies, useEvents, useStages, type Enemy, type GameEvent, type Stage } from '../data';
+import { artUrl } from '../assets';
 
 const PAGE_SIZE = 100;
 
+interface StageMenu {
+  chapters: Record<string, string>;
+  secret: { id: number; title: string; short: string; order: number; quests: number[] }[];
+  substory: number[];
+}
+
+/** The quest menu's sections, as the game's top menu lays them out (each with its own button art). Event stages have
+ *  no top button in the game: they show their event banners. */
+interface Section {
+  key: string;
+  title: string;
+  /** quest categories (eQuestCategory) the section holds */
+  cats: number[];
+  art?: string;
+  /** stage chapter -> quest_chapter_data id, for sections the game splits into chapter buttons */
+  chapter?: (s: Stage) => string;
+  events?: 'event' | 'substory';
+  secret?: boolean;
+}
+const SECTIONS: Section[] = [
+  { key: 'main', title: 'Main Story', cats: [1, 2], art: 'quest_btntopmainoff', chapter: (s) => String(s.chapter) },
+  { key: 'substory', title: 'Sub Story', cats: [4], art: 'quest_btntopsubstoryoff', events: 'substory' },
+  { key: 'event', title: 'Events', cats: [4], events: 'event' },
+  { key: 'special', title: 'Special Challenge', cats: [8], art: 'quest_btntopchallengeoff', chapter: (s) => String(1000 + s.chapter) },
+  { key: 'boss', title: 'Boss Challenge', cats: [5], art: 'quest_btntopbossoff' },
+  { key: 'dungeon', title: 'Dungeon Defense', cats: [6, 7], art: 'quest_btntopdungeontoff' },
+  { key: 'labyrinth', title: 'Great Labyrinth', cats: [9], art: 'quest_btntoplabyrinthoff' },
+  { key: 'secret', title: 'Monster Girl Secrets', cats: [11], art: 'quest_btntopsecretoff', secret: true },
+  { key: 'temple', title: 'Forbidden Temple', cats: [12], art: 'quest_btntoptempletoweroff' },
+  { key: 'training', title: 'Training Quests', cats: [3], art: 'quest_btntoptrainingoff', chapter: (s) => String(s.chapter) },
+  { key: 'sugoroku', title: 'Sugoroku', cats: [10] },
+];
+/** Old links used the category number (?cat=5). */
+const sectionOf = (cat: string | null) => SECTIONS.find((x) => x.key === cat) ?? SECTIONS.find((x) => x.events === undefined && x.cats.includes(Number(cat)));
+const questArt = (name: string) => artUrl(`/img/quest/${name}.webp`);
+
+/** Chapter titles in English where they are plain chapter numbers or the training materials. */
+const CHAPTER_EN: Record<string, string> = {
+  '序章': 'Prologue', '光&闇素材': 'Light & Dark materials', '地&風素材': 'Earth & Wind materials', '火&水素材': 'Fire & Water materials',
+  'ゴールドコイン': 'Gold coins', 'EXPミルク': 'EXP milk', '超絶クエスト': 'Ultimate quests',
+};
+const chapterEn = (t: string) => CHAPTER_EN[t] ?? t.replace(/^(\d+)章$/, 'Chapter $1');
+
+function StageTable({ stages, enemies }: { stages: Stage[]; enemies: Record<string, Enemy> | null | undefined }) {
+  return (
+    <div className="hub-table-wrap">
+      <table className="hub-table hub-table--stack">
+        <thead>
+          <tr><th scope="col">Stage</th><th scope="col">Stamina</th><th scope="col">Start cost</th><th scope="col">Units</th><th scope="col">Rec. Lv</th><th scope="col">Enemies</th></tr>
+        </thead>
+        <tbody>
+          {stages.map((s) => (
+            <tr key={s.id}>
+              <td data-label="Stage" className="montd-cell-name"><Link to={`/stages/${s.id}`}>{s.name}</Link> <span className="hub-id">#{s.id}</span></td>
+              <td data-label="Stamina">{s.stamina}</td>
+              <td data-label="Start cost">{s.cost}</td>
+              <td data-label="Units">{s.count}</td>
+              <td data-label="Rec. Lv">{s.lv}</td>
+              <td data-label="Enemies">
+                <span className="montd-enemy-strip">
+                  {(s.enemies ?? []).slice(0, 8).map(([id]) => {
+                    const e = enemies?.[id];
+                    return e ? <img key={id} src={img.char(e.icon, 0, true)} alt={e.name} title={e.name} loading="lazy" /> : null;
+                  })}
+                  {(s.enemies?.length ?? 0) > 8 && <span className="montd-muted">+{(s.enemies?.length ?? 0) - 8}</span>}
+                </span>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Stages as the game's quest menu shows them: its top-menu buttons, then chapters, events or secret categories. */
 export default function Stages() {
   const { data, loading, error } = useStages();
   const { data: enemies } = useEnemies();
+  const { data: events } = useEvents();
+  const { data: art } = useArt();
+  const { data: menu } = useJson<StageMenu>(loader, 'stagemenu');
   const [params, setParams] = useSearchParams();
-  const all = data ?? [];
-  const cats = useMemo(() => [...new Set(all.map((s) => s.cat))].sort((a, b) => a - b), [all]);
-  const cat = Number(params.get('cat') ?? cats[0] ?? 1);
+  const all = useMemo(() => data ?? [], [data]);
+  const section = sectionOf(params.get('cat'));
+  const sub = params.get('ch');
   const q = params.get('q') ?? '';
   const page = Math.max(1, Number(params.get('page')) || 1);
-  const set = (key: string, v: string | null) => {
-    const n = new URLSearchParams(params);
-    if (v) n.set(key, v); else n.delete(key);
-    if (key !== 'page') n.delete('page');
-    setParams(n, { replace: true });
+  const go = (next: Record<string, string | null>) => {
+    const n = new URLSearchParams();
+    for (const [k, v] of Object.entries(next)) if (v) n.set(k, v);
+    setParams(n);
   };
+
+  const subStory = useMemo(() => new Set(menu?.substory ?? []), [menu]);
+  const eventsOf = (kind: 'event' | 'substory') => (events ?? [])
+    .filter((e) => e.stages?.length && (kind === 'substory') === subStory.has(e.id))
+    .sort((a, b) => (b.open ?? '').localeCompare(a.open ?? '') || b.id - a.id);
+  const bannerOf = (e: GameEvent) => {
+    const files = art?.events.find((x) => x.id === e.banner)?.files;
+    const f = files?.find((x) => x.startsWith('banner_event')) ?? files?.[0];
+    return e.banner && f ? img.event(e.banner, f) : null;
+  };
+  const count = (s: Section) => (s.events ? eventsOf(s.events).length : all.filter((x) => s.cats.includes(x.cat)).length);
+
+  const searching = q.trim().length > 0;
   const shown = useMemo(() => {
     const w = q.trim().toLowerCase();
-    return all.filter((s) => (w ? `${s.id} ${s.name}`.toLowerCase().includes(w) : s.cat === cat));
-  }, [all, cat, q]);
+    if (w) return all.filter((s) => `${s.id} ${s.name}`.toLowerCase().includes(w));
+    if (!section) return [];
+    if (section.events) {
+      const ev = events?.find((e) => String(e.id) === sub);
+      const ids = new Set(ev?.stages ?? []);
+      return ev ? all.filter((s) => ids.has(s.id)) : [];
+    }
+    if (section.secret) {
+      const g = menu?.secret.find((x) => String(x.id) === sub);
+      const ids = new Set(g?.quests ?? []);
+      return g ? all.filter((s) => ids.has(s.id)) : [];
+    }
+    const list = all.filter((s) => section.cats.includes(s.cat));
+    return section.chapter ? (sub ? list.filter((s) => section.chapter!(s) === sub) : []) : list;
+  }, [all, q, section, sub, events, menu]);
   const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
   const cur = Math.min(page, pages);
   const items = paginate(shown, cur, PAGE_SIZE);
-  const pager = <Pager page={cur} pages={pages} onPage={(p) => set('page', p > 1 ? String(p) : null)} />;
+  const pager = <Pager page={cur} pages={pages} onPage={(p) => { const n = new URLSearchParams(params); if (p > 1) n.set('page', String(p)); else n.delete('page'); setParams(n, { replace: true }); }} />;
+  const table = (
+    <>
+      {data && !shown.length && <EmptyState title="No stages here" hint="Pick another section or change the search." />}
+      {pages > 1 && pager}
+      {shown.length > 0 && <StageTable stages={items} enemies={enemies} />}
+      {pages > 1 && pager}
+    </>
+  );
+
+  // the second level of a section: chapter buttons, event banners or secret categories
+  const chapters = section?.chapter
+    ? [...new Set(all.filter((s) => section.cats.includes(s.cat)).map(section.chapter))].sort((a, b) => Number(a) - Number(b))
+    : [];
+  const subTitle = section && sub ? (section.chapter ? chapterEn(menu?.chapters[sub] ?? sub)
+    : section.secret ? menu?.secret.find((x) => String(x.id) === sub)?.title
+      : events?.find((e) => String(e.id) === sub)?.name) : null;
 
   return (
     <>
       <h1 className="montd-page-title">Stages</h1>
-      {!q && (
-        <UrlTabs label="Stage kind" idBase="montd-stages" active={String(cat)} onChange={(v) => set('cat', v)}
-          tabs={cats.map((c) => ({ id: String(c), label: STAGE_CATEGORY[c] ?? `#${c}`, count: all.filter((s) => s.cat === c).length }))} />
-      )}
       <ListToolbar
-        search={<SearchBox value={q} onChange={(v) => set('q', v || null)} placeholder="Search every stage by name or ID" label="Search stages" />}
-        count={`${shown.length} stages`}
+        search={<SearchBox value={q} onChange={(v) => go({ ...(section ? { cat: section.key } : {}), q: v || null })} placeholder="Search every stage by name or ID" label="Search stages" />}
+        count={searching || (section && (!section.chapter && !section.events && !section.secret || sub)) ? `${shown.length} stages` : undefined}
       />
       <LoadState loading={loading} error={error} />
-      {data && !shown.length && <EmptyState title="No stages match" hint="Change the search." />}
-      {pages > 1 && pager}
-      <div className="hub-table-wrap">
-        <table className="hub-table hub-table--stack">
-          <thead>
-            <tr><th scope="col">Stage</th><th scope="col">Stamina</th><th scope="col">Start cost</th><th scope="col">Units</th><th scope="col">Rec. Lv</th><th scope="col">Enemies</th></tr>
-          </thead>
-          <tbody>
-            {items.map((s) => (
-              <tr key={s.id}>
-                <td data-label="Stage" className="montd-cell-name"><Link to={`/stages/${s.id}`}>{s.name}</Link> <span className="hub-id">#{s.id}</span></td>
-                <td data-label="Stamina">{s.stamina}</td>
-                <td data-label="Start cost">{s.cost}</td>
-                <td data-label="Units">{s.count}</td>
-                <td data-label="Rec. Lv">{s.lv}</td>
-                <td data-label="Enemies">
-                  <span className="montd-enemy-strip">
-                    {(s.enemies ?? []).slice(0, 8).map(([id]) => {
-                      const e = enemies?.[id];
-                      return e ? <img key={id} src={img.char(e.icon, 0, true)} alt={e.name} title={e.name} loading="lazy" /> : null;
-                    })}
-                    {(s.enemies?.length ?? 0) > 8 && <span className="montd-muted">+{(s.enemies?.length ?? 0) - 8}</span>}
-                  </span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {pages > 1 && pager}
+      {searching ? table : !section ? (
+        <nav className="montd-portal" aria-label="Stage sections">
+          {SECTIONS.filter((s) => count(s) > 0).map((s) => {
+            // a section without a menu button shows the newest event banner it has
+            const pic = s.art ? questArt(s.art) : s.events ? eventsOf(s.events).map(bannerOf).find(Boolean) ?? null : null;
+            return (
+              <button key={s.key} type="button" className={`montd-portal__tile${s.art ? '' : ' montd-portal__tile--banner'}`} onClick={() => go({ cat: s.key })}>
+                {pic ? <img src={pic} alt="" loading="lazy" /> : <span className="montd-portal__blank" aria-hidden="true" />}
+                <span className="montd-portal__label">{s.title} <span className="montd-muted">{count(s)}</span></span>
+              </button>
+            );
+          })}
+        </nav>
+      ) : (
+        <>
+          <div className="montd-portal__head">
+            <button type="button" className="hub-btn" onClick={() => go(sub ? { cat: section.key } : {})}>← {sub ? section.title : 'All sections'}</button>
+            {section.art && <img src={questArt(section.art)} alt="" className="montd-portal__head-art" />}
+            <h2 className="montd-portal__title">{section.title}{subTitle && <span className="montd-muted"> · {subTitle}</span>}</h2>
+          </div>
+          {section.chapter && !sub && (
+            <div className="montd-chapters">
+              {chapters.map((c) => (
+                <button key={c} type="button" className="montd-chapter" onClick={() => go({ cat: section.key, ch: c })}>
+                  <img src={questArt('quest_btnmainoff')} alt="" />
+                  <span>{chapterEn(menu?.chapters[c] ?? c)}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          {section.events && !sub && (
+            <div className="montd-cards">
+              {eventsOf(section.events).map((e) => {
+                const b = bannerOf(e);
+                return (
+                  <button key={e.id} type="button" className="montd-card" onClick={() => go({ cat: section.key, ch: String(e.id) })}>
+                    {b ? <img className="montd-card__art" src={b} alt="" loading="lazy" /> : <span className="montd-card__art montd-card__art--none" />}
+                    <span className="montd-card__body"><span className="montd-card__title">{e.name}</span>
+                      <span className="montd-muted">{e.stages?.length ?? 0} stages{e.open ? ` · from ${e.open.slice(0, 10)}` : ''}</span></span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {section.secret && !sub && (
+            <div className="montd-chapters montd-chapters--wide">
+              {[...(menu?.secret ?? [])].filter((g) => g.quests.length).sort((a, b) => b.order - a.order || a.id - b.id).map((g) => (
+                <button key={g.id} type="button" className="montd-chapter montd-chapter--text" onClick={() => go({ cat: section.key, ch: String(g.id) })}>
+                  <img src={questArt('questcategory_secret')} alt="" />
+                  <span>{g.title}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          {(sub || (!section.chapter && !section.events && !section.secret)) && table}
+        </>
+      )}
     </>
   );
 }

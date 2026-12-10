@@ -4,9 +4,8 @@ import type { Talents } from './talentText';
 import type { EffectNames } from './effects';
 import { artUrl } from './assets';
 
-/** The hub's game id for the shell. Monster Musume TD has no entry of its own in game-hub yet, so the site borrows
- *  an existing one (its accent and footer); change it here once the game is added there. */
-export const HUB_GAME: GameId = 'oshiro';
+/** The hub's game id: the bar's switcher, accent colour and display font. */
+export const HUB_GAME: GameId = 'montd';
 
 export const SITE_NAME = 'Monmusu TD Database';
 

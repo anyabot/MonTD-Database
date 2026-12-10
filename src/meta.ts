@@ -9,8 +9,7 @@ export const DEFAULT_DESCRIPTION =
 
 export const site = createSiteMeta({
   game: HUB_GAME,
-  // no deploy yet: canonical URLs follow wherever the site is served
-  url: typeof window === 'undefined' ? '' : window.location.origin,
+  url: 'https://montd.altterisk.cc',
   name: SITE_NAME,
   format: (title, s) => `${title} · ${s.name}`,
   defaultDescription: DEFAULT_DESCRIPTION,
