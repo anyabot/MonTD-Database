@@ -19,7 +19,7 @@ interface StageMenu {
 interface Section {
   key: string;
   title: string;
-  /** quest categories (eQuestCategory) the section holds */
+  /** quest categories the section holds */
   cats: number[];
   art?: string;
   /** stage chapter -> quest_chapter_data id, for sections the game splits into chapter buttons */

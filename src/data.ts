@@ -238,7 +238,7 @@ export type Reward = [string, string, number, number?];
 export interface Stage {
   id: number;
   name: string;
-  /** eQuestCategory */
+  /** quest category (see STAGE_CATEGORY) */
   cat: number;
   chapter: number;
   cost: number;
@@ -382,7 +382,7 @@ export const useBeasts = () => useJson<{ beasts: Beast[]; levelBuffs: BeastBuff[
 /** "<kind>:<key>" -> [name, icon url | null] */
 export const useWallets = () => useJson<Record<string, [string, string | null]>>(loader, 'wallets');
 
-/** The game's quest categories (eQuestCategory). */
+/** The game's quest categories. */
 export const STAGE_CATEGORY: Record<number, string> = {
   1: 'Main story', 2: 'Main story (hard)', 3: 'Daily', 4: 'Event', 5: 'Boss challenge', 6: 'Dungeon',
   7: 'Premium dungeon', 8: 'Special challenge', 9: 'Dungeon attack', 10: 'Sugoroku', 11: 'Secret', 12: 'Temple tower',
