@@ -1,95 +1,156 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { EmptyState, ListToolbar, LoadState, Pager, Panel, SearchBox, TabPanel, UrlTabs } from '@altterisk/game-hub';
+import { BannerCard, EmptyState, FilterChip, FilterPanel, FilterRow, ListToolbar, LoadState, Pager, SearchBox, TabPanel, UrlTabs, routerLinks } from '@altterisk/game-hub';
 import { paginate } from '@altterisk/game-hub/filters';
-import { useNow } from '@altterisk/game-hub/time';
+import { TimeLeft, useNow } from '@altterisk/game-hub/time';
 import { jst, period, statusOf } from '../when';
-import { displayName, img, useCharacters, useGachas, useWallets } from '../data';
-import { WalletIcon, walletOf } from '../rewards';
+import { displayName, img, useCharacters, useGachas, type Gacha } from '../data';
+import { KIND_LABEL, PAY_LABEL, RULES, kindOf, payOf, type GachaKind, type GachaPay } from '../gachaInfo';
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 24;
 type When = 'now' | 'soon' | 'ended';
 const TABS: { id: When; label: string }[] = [{ id: 'now', label: 'Running' }, { id: 'soon', label: 'Coming' }, { id: 'ended', label: 'Ended' }];
+const LEFT = { left: (x: string) => `Ends in ${x}`, upcoming: (x: string) => `Starts in ${x}` };
+const renderLink = routerLinks(Link, 'to');
+const PAYS = Object.keys(PAY_LABEL) as GachaPay[];
+const KINDS = Object.keys(KIND_LABEL) as GachaKind[];
 
-/** Character gachas, newest first: period, cost, featured characters and line-up. Rates are not in the game files. */
+/** Comma list in the URL <-> a set. */
+const listParam = (v: string | null) => new Set((v ?? '').split(',').filter(Boolean));
+
+/** Gacha banners with their art: running, coming and past, filtered by currency, kind and special rules. */
 export default function Gachas() {
   const { data, loading, error } = useGachas();
   const { data: chars } = useCharacters();
-  const { data: wallets } = useWallets();
   const [params, setParams] = useSearchParams();
+  const [open, setOpen] = useState(false);
   const q = params.get('q') ?? '';
   const page = Math.max(1, Number(params.get('page')) || 1);
+  const pays = listParam(params.get('pay'));
+  const kinds = listParam(params.get('kind'));
+  const rules = listParam(params.get('rule'));
   const set = (key: string, v: string | null) => {
     const n = new URLSearchParams(params);
     if (v) n.set(key, v); else n.delete(key);
     if (key !== 'page') n.delete('page');
     setParams(n, { replace: true });
   };
+  const toggle = (key: string, cur: Set<string>, v: string) => {
+    const next = new Set(cur);
+    if (next.has(v)) next.delete(v); else next.add(v);
+    set(key, [...next].join(',') || null);
+  };
   const now = useNow(60_000) ?? Date.now();
   const byId = useMemo(() => new Map((chars ?? []).map((c) => [c.id, c])), [chars]);
-  const whenOf = (g: { start?: string; end?: string }): When => {
+  const whenOf = (g: Gacha): When => {
     const st = statusOf(g.start, g.end, now);
     return st === 'always' ? 'now' : st;
   };
+  const all = data ?? [];
   const counts = useMemo(() => {
     const c: Record<When, number> = { now: 0, soon: 0, ended: 0 };
-    for (const g of data ?? []) c[whenOf(g)] += 1;
+    for (const g of all) c[whenOf(g)] += 1;
     return c;
-  }, [data, now]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [all, now]);
   const asked = params.get('when') as When | null;
   const when: When = asked && TABS.some((t) => t.id === asked) ? asked : counts.now ? 'now' : 'ended';
-  const shown = useMemo(() => {
+  const inTab = useMemo(() => {
     const w = q.trim().toLowerCase();
-    const list = (data ?? []).filter((g) => whenOf(g) === when
-      && (!w || `${g.title} ${(g.pickup ?? []).map((id) => byId.get(id)?.name ?? '').join(' ')}`.toLowerCase().includes(w)));
+    return all.filter((g) => whenOf(g) === when
+      && (!w || `${g.title} ${(g.pickup ?? []).map((id) => { const c = byId.get(id); return c ? `${c.name ?? ''} ${c.nameEn ?? ''}` : ''; }).join(' ')}`.toLowerCase().includes(w)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [all, q, byId, when, now]);
+  const passes = (g: Gacha, skip?: 'pay' | 'kind' | 'rule') => (skip === 'pay' || !pays.size || pays.has(payOf(g)))
+    && (skip === 'kind' || !kinds.size || kinds.has(kindOf(g)))
+    && (skip === 'rule' || [...rules].every((r) => RULES.find((x) => x.id === r)?.test(g) ?? true));
+  const shown = useMemo(() => {
+    const list = inTab.filter((g) => passes(g));
     // running: ending soonest first; coming: starting soonest first; ended: newest first (the data's order)
     if (when === 'now') list.sort((a, b) => jst(a.end) - jst(b.end));
     if (when === 'soon') list.sort((a, b) => jst(a.start) - jst(b.start));
     return list;
-  }, [data, q, byId, when, now]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inTab, params, when]);
   const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
   const cur = Math.min(page, pages);
   const pager = <Pager page={cur} pages={pages} onPage={(p) => set('page', p > 1 ? String(p) : null)} />;
-  const Unit = ({ id }: { id: number }) => {
-    const c = byId.get(id);
-    return <Link to={`/characters/${id}`} title={c ? displayName(c) : String(id)}><img src={img.char(id, 0, true)} alt={c ? displayName(c) : ''} loading="lazy" /></Link>;
-  };
+  const active = pays.size + kinds.size + rules.size;
 
   return (
     <>
       <h1 className="montd-page-title">Gachas</h1>
-      <p className="montd-muted">Rates are shown in game from the server and are not in the game files.</p>
       <UrlTabs label="Gacha period" idBase="montd-gachas" active={when} onChange={(v) => set('when', v === 'now' ? null : v)}
         tabs={TABS.map((t) => ({ ...t, count: counts[t.id] }))} />
       <TabPanel tab={when} idBase="montd-gachas">
-      <ListToolbar
-        search={<SearchBox value={q} onChange={(v) => set('q', v || null)} placeholder="Search by gacha or featured character" label="Search gachas" />}
-        count={`${shown.length} gachas`}
-      />
-      <LoadState loading={loading} error={error} />
-      {data && !shown.length && <EmptyState title="No gachas match" hint="Change the search." />}
-      {pages > 1 && pager}
-      <div className="montd-gachas">
-        {paginate(shown, cur, PAGE_SIZE).map((g) => {
-          const cost = g.cost ? walletOf(wallets, g.cost[0], g.cost[1]) : undefined;
-          return (
-            <Panel key={g.id} title={g.title} note={[period(g.start, g.end), g.steps && g.steps > 1 ? `${g.steps} steps` : '', g.limit ? `${g.limit} per account` : ''].filter(Boolean).join(' · ')}>
-              {cost && g.cost && (
-                <p className="montd-inline-icon"><WalletIcon src={cost.icon} />{`${g.cost[2].toLocaleString()} ${cost.name} for ${g.draw ?? 1} draw${(g.draw ?? 1) > 1 ? 's' : ''}`}</p>
-              )}
-              {!!g.pickup?.length && (
-                <div className="montd-gacha__row"><span className="montd-field__label">Featured</span><span className="montd-gacha__units montd-gacha__units--big">{g.pickup.map((id) => <Unit key={id} id={id} />)}</span></div>
-              )}
-              <details className="montd-gacha__all">
-                <summary>All {g.units?.length ?? 0} characters</summary>
-                <span className="montd-gacha__units">{(g.units ?? []).map((id) => <Unit key={id} id={id} />)}</span>
-              </details>
-              {g.text && <details className="montd-gacha__all"><summary>Notice</summary><p className="montd-ttext montd-muted">{g.text}</p></details>}
-            </Panel>
-          );
-        })}
-      </div>
-      {pages > 1 && pager}
+        <FilterPanel open={open} onToggle={() => setOpen(!open)} activeCount={active} phoneOnly
+          more={{
+            summary: 'Special rules',
+            active: rules.size,
+            content: (
+              <FilterRow label="Rules">
+                {RULES.map((r) => {
+                  const n = inTab.filter((g) => passes(g, 'rule') && r.test(g)).length;
+                  return n || rules.has(r.id) ? (
+                    <FilterChip key={r.id} active={rules.has(r.id)} count={n} onClick={() => toggle('rule', rules, r.id)}>{r.label}</FilterChip>
+                  ) : null;
+                })}
+              </FilterRow>
+            ),
+          }}>
+          <FilterRow label="Currency">
+            {PAYS.map((p) => {
+              const n = inTab.filter((g) => passes(g, 'pay') && payOf(g) === p).length;
+              return n || pays.has(p) ? <FilterChip key={p} active={pays.has(p)} count={n} onClick={() => toggle('pay', pays, p)}>{PAY_LABEL[p]}</FilterChip> : null;
+            })}
+          </FilterRow>
+          <FilterRow label="Kind">
+            {KINDS.map((k) => {
+              const n = inTab.filter((g) => passes(g, 'kind') && kindOf(g) === k).length;
+              return n || kinds.has(k) ? <FilterChip key={k} active={kinds.has(k)} count={n} onClick={() => toggle('kind', kinds, k)}>{KIND_LABEL[k]}</FilterChip> : null;
+            })}
+          </FilterRow>
+        </FilterPanel>
+        <ListToolbar
+          search={<SearchBox value={q} onChange={(v) => set('q', v || null)} placeholder="Search by gacha or featured character" label="Search gachas" />}
+          count={`${shown.length} gachas`}
+          activeFilters={active}
+          onClearFilters={() => { const n = new URLSearchParams(params); ['pay', 'kind', 'rule', 'page'].forEach((k) => n.delete(k)); setParams(n, { replace: true }); }}
+        />
+        <LoadState loading={loading} error={error} />
+        {data && !shown.length && <EmptyState title="No gachas match" hint="Change the search or the filters." />}
+        {pages > 1 && pager}
+        <div className="montd-banner-grid">
+          {paginate(shown, cur, PAGE_SIZE).map((g) => {
+            const kind = kindOf(g);
+            const tags = RULES.filter((r) => r.id !== 'featured' && r.test(g)).map((r) => r.label);
+            return (
+              <BannerCard key={g.id} href={`/gachas/${encodeURIComponent(g.id)}`} renderLink={renderLink}
+                art={g.art
+                  ? <img className="montd-banner-art" src={img.gacha(g.art)} alt="" loading="lazy" width={960} height={540} />
+                  : <span className="montd-banner-art montd-banner-art--none">{(g.pickup?.length ? g.pickup : g.units ?? []).slice(0, 4).map((id) => <img key={id} src={img.char(id, 0, true)} alt="" loading="lazy" />)}</span>}
+                badge={kind !== 'normal' ? KIND_LABEL[kind] : undefined}
+                window={when === 'ended' || statusOf(g.start, g.end, now) === 'always' ? (period(g.start, g.end) || 'Always open') : <TimeLeft window={{ start: jst(g.start), end: jst(g.end) }} labels={LEFT} />}
+                title={g.title}
+                count={(
+                  <span className="montd-banner-meta">
+                    <span className="montd-tags">
+                      <span className="hub-badge">{PAY_LABEL[payOf(g)]}</span>
+                      {tags.map((t) => <span key={t} className="hub-badge">{t}</span>)}
+                    </span>
+                    {!!g.pickup?.length && (
+                      <span className="montd-banner-units">
+                        {g.pickup.slice(0, 6).map((id) => { const c = byId.get(id); return <img key={id} src={img.char(id, 0, true)} alt={c ? displayName(c) : ''} title={c ? displayName(c) : undefined} loading="lazy" />; })}
+                        {g.pickup.length > 6 && <span className="montd-muted">+{g.pickup.length - 6}</span>}
+                      </span>
+                    )}
+                  </span>
+                )}
+              />
+            );
+          })}
+        </div>
+        {pages > 1 && pager}
       </TabPanel>
     </>
   );

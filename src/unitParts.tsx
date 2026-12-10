@@ -304,9 +304,9 @@ export function HowToGet({ c }: { c: Character }) {
     <Panel title="How to get">
       <ul className="montd-events__stages">
         {from.map(([id, how], i) => (how === 'shop'
-          ? <li key={`s${id}-${i}`}><Link to={`/exchange?shop=${id}`}>Exchange shop #{id}</Link></li>
+          ? <li key={`s${id}-${i}`}><Link to={`/exchange/${id}`}>Exchange shop #{id}</Link></li>
           : <li key={`q${id}-${i}`}><Link to={`/stages/${id}`}>{stages?.find((x) => x.id === id)?.name ?? `#${id}`}</Link> <span className="montd-muted">({how === 'first' ? 'first clear' : how})</span></li>))}
-        {featured.slice(0, 8).map((g) => <li key={g.id}>Featured in <Link to={`/gachas?q=${encodeURIComponent(g.title)}`}>{g.title}</Link> <span className="montd-muted">{g.start?.slice(0, 10)}</span></li>)}
+        {featured.slice(0, 8).map((g) => <li key={g.id}>Featured in <Link to={`/gachas/${encodeURIComponent(g.id)}`}>{g.title}</Link> <span className="montd-muted">{g.start?.slice(0, 10)}</span></li>)}
         {featured.length > 8 && <li className="montd-muted">+{featured.length - 8} more featured gachas</li>}
         {inLineup > 0 && <li className="montd-muted">In the line-up of {inLineup} gachas</li>}
       </ul>

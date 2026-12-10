@@ -72,9 +72,10 @@ function NowRunning() {
         })}
         {rateUps.map((g) => (
           <article key={g.id} className="montd-running__card">
+            {g.art && <Link to={`/gachas/${encodeURIComponent(g.id)}`} tabIndex={-1} aria-hidden="true"><img className="montd-running__art" src={img.gacha(g.art)} alt="" loading="lazy" /></Link>}
             <div className="montd-running__body">
               <span className="hub-badge hub-badge--accent">Rate up</span>
-              <Link to={`/gachas?q=${encodeURIComponent(g.title)}`} className="montd-running__title">{g.title}</Link>
+              <Link to={`/gachas/${encodeURIComponent(g.id)}`} className="montd-running__title">{g.title}</Link>
               <span className="montd-muted">{short(jst(g.start))} – {short(jst(g.end))} JST</span>
               <TimeLeft window={{ start: jst(g.start), end: jst(g.end) }} labels={LEFT} />
               <span className="montd-running__units">

@@ -1,93 +1,127 @@
-import { useMemo } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { EmptyState, ListToolbar, LoadState, Panel, RewardGrid, SearchBox } from '@altterisk/game-hub';
-import { useNow } from '@altterisk/game-hub/time';
+import { useMemo, useState } from 'react';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
+import { EmptyState, FilterChip, FilterPanel, FilterRow, ListToolbar, LoadState, Pager, SearchBox, TabPanel, UrlTabs } from '@altterisk/game-hub';
+import { paginate } from '@altterisk/game-hub/filters';
+import { TimeLeft, useNow } from '@altterisk/game-hub/time';
 import { useShops, useWallets, type Shop } from '../data';
-import { WalletIcon, rewardItems, walletOf } from '../rewards';
-import { jst, period, statusOf, type Status } from '../when';
+import { WalletIcon, walletOf } from '../rewards';
+import { SHOP_KIND, itemIcon, shopKind, type ShopKind } from '../shopInfo';
+import { jst, period, statusOf } from '../when';
 
-const RESET: Record<string, string> = { daily: 'per day', weekly: 'per week', monthly: 'per month' };
-/** The shop list's sections, in order; ended shops start folded away. */
-const SECTIONS: [Status, string][] = [['now', 'Open now'], ['always', 'Always open'], ['soon', 'Coming'], ['ended', 'Ended']];
+const PAGE_SIZE = 30;
+type When = 'now' | 'soon' | 'ended';
+const TABS: { id: When; label: string }[] = [{ id: 'now', label: 'Open' }, { id: 'soon', label: 'Coming' }, { id: 'ended', label: 'Ended' }];
+const LEFT = { left: (x: string) => `Ends in ${x}`, upcoming: (x: string) => `Opens in ${x}` };
+const KINDS = Object.keys(SHOP_KIND) as ShopKind[];
 
-/** Exchange shops: what each event currency, medal or ticket buys (real-money packs are left out). */
+/** Exchange shops as cards (currency, period, a preview of the goods), split into open / coming / ended. */
 export default function Exchange() {
   const { data, loading, error } = useShops();
   const { data: wallets } = useWallets();
   const [params, setParams] = useSearchParams();
+  const [open, setOpen] = useState(false);
   const q = params.get('q') ?? '';
-  const shopId = Number(params.get('shop') ?? 0);
+  const kind = params.get('kind') as ShopKind | null;
+  const page = Math.max(1, Number(params.get('page')) || 1);
   const set = (key: string, v: string | null) => {
     const n = new URLSearchParams(params);
     if (v) n.set(key, v); else n.delete(key);
+    if (key !== 'page') n.delete('page');
     setParams(n, { replace: true });
   };
   const now = useNow(60_000) ?? Date.now();
   const all = data ?? [];
-  const shops = useMemo(() => {
+  const whenOf = (s: Shop): When => {
+    const st = statusOf(s.start, s.end, now);
+    return st === 'always' ? 'now' : st;
+  };
+  const counts = useMemo(() => {
+    const c: Record<When, number> = { now: 0, soon: 0, ended: 0 };
+    for (const s of all) c[whenOf(s)] += 1;
+    return c;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [all, now]);
+  const asked = params.get('when') as When | null;
+  const when: When = asked && TABS.some((t) => t.id === asked) ? asked : 'now';
+  const inTab = useMemo(() => {
     const w = q.trim().toLowerCase();
-    return w ? all.filter((s) => `${s.name} ${s.items.map((i) => i.name).join(' ')}`.toLowerCase().includes(w)) : all;
-  }, [all, q]);
-  // open shops closing soonest first, ended ones most recent first
-  const sections = useMemo(() => SECTIONS.map(([status, title]) => ({
-    status, title,
-    list: shops.filter((s) => statusOf(s.start, s.end, now) === status)
-      .sort((a, b) => (status === 'ended' ? jst(b.end) - jst(a.end) : status === 'now' ? jst(a.end) - jst(b.end) : 0)),
-  })).filter((x) => x.list.length), [shops, now]);
-  const shop: Shop | undefined = all.find((s) => s.id === shopId) ?? sections[0]?.list[0];
-  const tab = (s: Shop) => (
-    <button key={s.id} type="button" className={`montd-shop__tab${s.id === shop?.id ? ' is-active' : ''}`}
-      onClick={() => set('shop', String(s.id))} aria-current={s.id === shop?.id ? 'page' : undefined}>
-      {s.name}<span className="montd-muted"> {s.items.length}</span>
-    </button>
-  );
+    return all.filter((s) => whenOf(s) === when
+      && (!w || `${s.name} ${s.currency ? walletOf(wallets, ...s.currency).name : ''} ${s.items.map((i) => i.name).join(' ')}`.toLowerCase().includes(w)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [all, q, when, now, wallets]);
+  const shown = useMemo(() => {
+    const list = inTab.filter((s) => !kind || shopKind(s) === kind);
+    // open: dated shops closing soonest first, then the permanent ones; coming: opening soonest; ended: latest first
+    const end = (s: Shop) => (statusOf(s.start, s.end, now) === 'always' ? Infinity : jst(s.end));
+    if (when === 'now') list.sort((a, b) => end(a) - end(b) || a.id - b.id);
+    if (when === 'soon') list.sort((a, b) => jst(a.start) - jst(b.start));
+    if (when === 'ended') list.sort((a, b) => jst(b.end) - jst(a.end));
+    return list;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inTab, kind, when]);
+  const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
+  const cur = Math.min(page, pages);
+  const pager = <Pager page={cur} pages={pages} onPage={(p) => set('page', p > 1 ? String(p) : null)} />;
+
+  // old links: /exchange?shop=<id>
+  const legacy = params.get('shop');
+  if (legacy) return <Navigate to={`/exchange/${legacy}`} replace />;
 
   return (
     <>
       <h1 className="montd-page-title">Exchange</h1>
-      <ListToolbar
-        search={<SearchBox value={q} onChange={(v) => set('q', v || null)} placeholder="Search shops and items" label="Search exchange shops" />}
-        count={`${shops.length} shops`}
-      />
-      <LoadState loading={loading} error={error} />
-      {data && !shops.length && <EmptyState title="No shops match" hint="Change the search." />}
-      {shop && (
-        <div className="montd-shop">
-          <nav className="montd-shop__list" aria-label="Shops">
-            {sections.map((x) => (x.status === 'ended' && !q ? (
-              <details key={x.status} className="montd-shop__group" open={x.list.some((s) => s.id === shop.id)}>
-                <summary className="montd-shop__head">{x.title} <span className="montd-muted">{x.list.length}</span></summary>
-                {x.list.map(tab)}
-              </details>
-            ) : (
-              <div key={x.status} className="montd-shop__group">
-                <h2 className="montd-shop__head">{x.title} <span className="montd-muted">{x.list.length}</span></h2>
-                {x.list.map(tab)}
-              </div>
-            )))}
-          </nav>
-          <Panel title={shop.name} note={period(shop.start, shop.end) || 'Always open'}>
-            <div className="hub-table-wrap">
-              <table className="hub-table hub-table--stack">
-                <thead><tr><th scope="col">Item</th><th scope="col">Price</th><th scope="col">Limit</th><th scope="col">Contents</th></tr></thead>
-                <tbody>
-                  {shop.items.map((it) => {
-                    const pay = walletOf(wallets, it.pay[0], it.pay[1]);
-                    return (
-                      <tr key={it.id}>
-                        <td data-label="Item" className="montd-cell-name montd-cell-wide">{it.name}{it.end && <div className="montd-muted">{it.start} – {it.end}</div>}</td>
-                        <td data-label="Price"><span className="montd-inline-icon"><WalletIcon src={pay.icon} />{it.price ? `${it.price.toLocaleString()} ${pay.name}` : 'Free'}</span></td>
-                        <td data-label="Limit">{it.limit ? `${it.limit}${it.reset ? ` ${RESET[it.reset] ?? it.reset}` : ''}` : '—'}</td>
-                        <td data-label="Contents">{it.items?.length ? <RewardGrid items={rewardItems(it.items, wallets)} min={160} /> : '—'}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </Panel>
-        </div>
-      )}
+      <UrlTabs label="Shop period" idBase="montd-shops" active={when} onChange={(v) => set('when', v === 'now' ? null : v)}
+        tabs={TABS.map((t) => ({ ...t, count: counts[t.id] }))} />
+      <TabPanel tab={when} idBase="montd-shops">
+        <FilterPanel open={open} onToggle={() => setOpen(!open)} activeCount={kind ? 1 : 0} phoneOnly>
+          <FilterRow label="Paid with">
+            {KINDS.map((k) => {
+              const n = inTab.filter((s) => shopKind(s) === k).length;
+              return n || kind === k ? <FilterChip key={k} active={kind === k} count={n} onClick={() => set('kind', kind === k ? null : k)}>{SHOP_KIND[k]}</FilterChip> : null;
+            })}
+          </FilterRow>
+        </FilterPanel>
+        <ListToolbar
+          search={<SearchBox value={q} onChange={(v) => set('q', v || null)} placeholder="Search shops, currencies and items" label="Search exchange shops" />}
+          count={`${shown.length} shops`}
+        />
+        <LoadState loading={loading} error={error} />
+        {data && !shown.length && <EmptyState title="No shops match" hint="Change the search or the filter." />}
+        {pages > 1 && pager}
+        <ul className="montd-shop-grid">
+          {paginate(shown, cur, PAGE_SIZE).map((s) => {
+            const cur = s.currency ? walletOf(wallets, ...s.currency) : null;
+            const icons = s.items.map((it) => itemIcon(it, wallets)).filter((x): x is string => !!x);
+            const uniq = [...new Set(icons)];
+            const timed = statusOf(s.start, s.end, now) !== 'always';
+            return (
+              <li key={s.id}>
+                <Link className="montd-shop-card" to={`/exchange/${s.id}`}>
+                  <span className="montd-shop-card__head">
+                    <span className="montd-shop-card__cur"><WalletIcon src={cur?.icon ?? null} /></span>
+                    <span className="montd-shop-card__text">
+                      <span className="montd-shop-card__name">{s.name}</span>
+                      <span className="montd-shop-card__sub">
+                        {cur && cur.name !== s.name ? `${cur.name} · ` : ''}{s.items.length} item{s.items.length > 1 ? 's' : ''}
+                      </span>
+                    </span>
+                  </span>
+                  <span className="montd-shop-card__when">
+                    {when === 'ended' || !timed ? (period(s.start, s.end) || 'Always open') : <TimeLeft window={{ start: jst(s.start), end: jst(s.end) }} labels={LEFT} />}
+                  </span>
+                  {!!uniq.length && (
+                    <span className="montd-shop-card__goods">
+                      {uniq.slice(0, 8).map((src) => <img key={src} src={src} alt="" loading="lazy" />)}
+                      {uniq.length > 8 && <span className="montd-muted">+{uniq.length - 8}</span>}
+                    </span>
+                  )}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+        {pages > 1 && pager}
+      </TabPanel>
     </>
   );
 }

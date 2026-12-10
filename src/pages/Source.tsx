@@ -62,7 +62,7 @@ export default function Source() {
       {fromShops.length > 0 && (
         <Panel title="Exchange shops">
           <ul className="montd-events__stages">
-            {fromShops.map((id) => <li key={id}><Link to={`/exchange?shop=${id}`}>{shops?.find((x) => x.id === id)?.name ?? `#${id}`}</Link></li>)}
+            {fromShops.map((id) => <li key={id}><Link to={`/exchange/${id}`}>{shops?.find((x) => x.id === id)?.name ?? `#${id}`}</Link></li>)}
           </ul>
         </Panel>
       )}

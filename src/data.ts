@@ -211,6 +211,7 @@ export const img = {
   gallery: (id: number) => artUrl(`/img/gallery/${id}.webp`),
   announce: (id: number) => artUrl(`/img/announce/${id}.webp`),
   event: (id: number, file: string) => artUrl(`/img/event/${id}/${file}.webp`),
+  gacha: (file: string) => artUrl(`/img/gacha/${file}.webp`),
   voice: (name: string) => artUrl(`/voice/${name}.mp3`),
 };
 
@@ -334,6 +335,8 @@ export const HIT_TYPE: Record<number, string> = { 1: 'Physical', 2: 'Magic', 3: 
 export interface ShopItem {
   id: number;
   name: string;
+  /** the row's own picture ([wallet kind, key]) when it is not the first reward's */
+  icon?: [string, string];
   price: number;
   pay: [string, string];
   limit?: number;
@@ -355,6 +358,8 @@ export interface Shop {
 
 export interface Beast {
   id: number;
+  /** 見習い獣神: passive only, no active skill */
+  apprentice?: number;
   name: string;
   released?: string;
   releasedVia?: string;
@@ -410,16 +415,35 @@ export interface GameEvent {
 }
 export const useEvents = () => useJson<GameEvent[]>(loader, 'events');
 
+/** One pull button of a banner (or one step of a step-up banner). */
+export interface GachaPull {
+  /** [wallet kind, wallet key, amount]: point:paid_coin = paid crystals only, point:stone = paid or free crystals,
+   *  point:free_coin = free crystals, point:payment = bought directly (the amount is not in the files) */
+  cost: [string, string, number];
+  draw?: number;
+  /** times per account (per day when `daily`) */
+  limit?: number;
+  daily?: number;
+  /** what the pull guarantees */
+  sure?: 'epic' | 'legend';
+  /** extras given with every pull (gacha medals and the like) */
+  bonus?: Reward[];
+}
+
 export interface Gacha {
   id: string;
   title: string;
   start?: string;
   end?: string;
-  type?: string;
-  cost?: [string, string, number];
-  draw?: number;
-  limit?: number;
-  steps?: number;
+  type?: 'normal' | 'step';
+  /** banner art (img.gacha) */
+  art?: string;
+  /** pick your featured character */
+  select?: number;
+  /** a step-up that starts over after the last step */
+  loop?: number;
+  beginner?: number;
+  pulls?: GachaPull[];
   /** featured characters (icon ids) */
   pickup?: number[];
   units?: number[];

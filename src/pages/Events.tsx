@@ -80,7 +80,7 @@ export default function Events() {
                           {e.stages.length > 12 && <li><Link to={stagesHref(e)}>+{e.stages.length - 12} more</Link></li>}
                         </ul>
                       )}
-                      {e.shop && <Link className="hub-btn" to={`/exchange?shop=${e.shop}`}>Exchange shop</Link>}
+                      {e.shop && <Link className="hub-btn" to={`/exchange/${e.shop}`}>Exchange shop</Link>}
                     </Panel>
                   );
                 })}
@@ -99,7 +99,7 @@ export default function Events() {
                           <span className="montd-muted">{period(e.open, e.close)}</span>
                           <span className="montd-card__links">
                             {!!e.stages?.length && <Link to={stagesHref(e)}>{e.stages.length} stages</Link>}
-                            {e.shop && <Link to={`/exchange?shop=${e.shop}`}>Exchange shop</Link>}
+                            {e.shop && <Link to={`/exchange/${e.shop}`}>Exchange shop</Link>}
                           </span>
                         </span>
                       </div>

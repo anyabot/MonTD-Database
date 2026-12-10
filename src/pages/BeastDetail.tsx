@@ -82,7 +82,8 @@ export default function BeastDetail() {
               <RecipeTable rows={b.passiveRecipe} wallets={wallets} />
             </Panel>
           )}
-          {talents && (
+          {b.apprentice ? <p className="montd-muted">Apprentice Divine Beasts have no active skill, only the passive.</p> : null}
+          {talents && b.skills.length > 0 && (
             <>
               <SkillPanel talents={talents} c={{ id: b.id, skins: [], first: '', skills: b.skills.map((sid) => ({ id: sid, slot: '獣神スキル' })) }} />
               {b.skillRecipe.length > 0 && (

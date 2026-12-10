@@ -21,6 +21,8 @@ import Enemies from './pages/Enemies';
 import EnemyDetail from './pages/EnemyDetail';
 import Weather from './pages/Weather';
 import Gachas from './pages/Gachas';
+import GachaDetail from './pages/GachaDetail';
+import ShopDetail from './pages/ShopDetail';
 import Source from './pages/Source';
 import Missions from './pages/Missions';
 import Buffs from './pages/Buffs';
@@ -48,11 +50,13 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route path="beasts" element={<Beasts />} />
           <Route path="beasts/:id" element={<BeastDetail />} />
           <Route path="exchange" element={<Exchange />} />
+          <Route path="exchange/:id" element={<ShopDetail />} />
           <Route path="events" element={<Events />} />
           <Route path="enemies" element={<Enemies />} />
           <Route path="enemies/:id" element={<EnemyDetail />} />
           <Route path="weather" element={<Weather />} />
           <Route path="gachas" element={<Gachas />} />
+          <Route path="gachas/:id" element={<GachaDetail />} />
           <Route path="missions" element={<Missions />} />
           <Route path="buffs" element={<Buffs />} />
           <Route path="get/:kind/:key" element={<Source />} />

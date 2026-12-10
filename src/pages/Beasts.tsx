@@ -42,7 +42,7 @@ export default function Beasts() {
   return (
     <>
       <h1 className="montd-page-title">Divine Beasts</h1>
-      <p className="montd-note">獣神: summoned during battle. Each has a passive and a skill that level up; the team gains buffs from their total level and from how many you own.</p>
+      <p className="montd-note">獣神: summoned during battle. Each has a passive and (except apprentices) a skill that level up; the team gains buffs from their total level and from how many you own.</p>
       <LoadState loading={loading} error={error} />
       {data && (
         <UnitGrid density="row" className="montd-home-units">
