@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { LoadState, Panel, TabPanel, UrlTabs } from '@altterisk/game-hub';
+import { LoadState, Panel } from '@altterisk/game-hub';
 import { displayName, img, useCharacters, useEffectNames, useEnemies, useTalents } from '../data';
 import { effectsOf, type Fx } from '../effects';
 import { EffectList } from '../unitParts';
@@ -80,10 +80,15 @@ export default function Weather() {
         );
         return (
           <>
-            <UrlTabs label="Weather" idBase="montd-weather" active={String(cur.w)}
-              onChange={(v) => { const n = new URLSearchParams(params); if (v === String(info[0].w)) n.delete('w'); else n.set('w', v); setParams(n, { replace: true }); }}
-              tabs={info.map((x) => ({ id: String(x.w), label: x.en, count: x.by.length + x.likes.length || undefined }))} />
-            <TabPanel tab={String(cur.w)} idBase="montd-weather">
+            <div className="montd-weather-pick" role="group" aria-label="Weather">
+              {info.map((x) => (
+                <button key={x.w} type="button" className={`hub-btn hub-btn--sm${x.w === cur.w ? ' hub-btn--primary' : ''}`} aria-pressed={x.w === cur.w}
+                  onClick={() => { const n = new URLSearchParams(params); if (x.w === info[0].w) n.delete('w'); else n.set('w', String(x.w)); setParams(n, { replace: true }); }}>
+                  {x.en}{x.by.length + x.likes.length > 0 && <span className="montd-muted"> {x.by.length + x.likes.length}</span>}
+                </button>
+              ))}
+            </div>
+            <div>
               <Panel title={`${cur.en} · ${cur.jp}`}>
                 {first ? version(first) : <p className="montd-muted">No effect data in the game files.</p>}
                 {rest.length > 0 && (
@@ -95,7 +100,7 @@ export default function Weather() {
                 <SourceList title="Brought by" list={cur.by} />
                 <SourceList title="Stronger in it" list={cur.likes} />
               </Panel>
-            </TabPanel>
+            </div>
           </>
         );
       })()}

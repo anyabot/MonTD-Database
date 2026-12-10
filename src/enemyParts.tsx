@@ -1,6 +1,7 @@
 // Enemy stats, resistances and abilities: shared by the stage page's Enemies tab and the enemy page.
 import { Link } from 'react-router-dom';
-import { HIT_TYPE, img, type Enemy } from './data';
+import { HIT_TYPE, img, useEnemyHelp, type Enemy } from './data';
+import { artUrl } from './assets';
 import type { EffectNames } from './effects';
 import type { Talents } from './talentText';
 import { AbilityList } from './unitParts';
@@ -59,8 +60,10 @@ export function ResistList({ e }: { e: Enemy }) {
 }
 
 /** One enemy of a stage: icon, name, how many spawn, stats at the stage's strength, resistances and abilities. */
-export function EnemyCard({ id, e, count, boss, rev, names, talents }: {
+export function EnemyCard({ id, e, count, boss, rev, names, talents, helpOpen }: {
   id: number; e: Enemy; count?: number; boss?: boolean; rev: number; names: EffectNames | undefined; talents: Talents | undefined;
+  /** show the battle hint unfolded (the enemy's own page) */
+  helpOpen?: boolean;
 }) {
   return (
     <article className="montd-enemy">
@@ -74,11 +77,33 @@ export function EnemyCard({ id, e, count, boss, rev, names, talents }: {
           <div className="montd-muted">{enemyTags(e, names).join(' · ')}</div>
         </div>
       </header>
-      <dl className="montd-enemy__stats">
-        {enemyStats(e, rev).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
-      </dl>
-      <ResistList e={e} />
-      {talents && !!e.abilities?.length && <AbilityList talents={talents} items={e.abilities.map((a) => ({ id: a }))} />}
+      <div className="montd-enemy__main">
+        <dl className="montd-enemy__stats">
+          {enemyStats(e, rev).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+        </dl>
+        <ResistList e={e} />
+      </div>
+      {((talents && !!e.abilities?.length) || e.help) && (
+        <div className="montd-enemy__side">
+          {talents && !!e.abilities?.length && <AbilityList talents={talents} items={e.abilities.map((a) => ({ id: a }))} />}
+          {e.help && <EnemyHelp id={e.help} open={helpOpen} />}
+        </div>
+      )}
     </article>
+  );
+}
+
+/** The game's own battle hint for this enemy (the help window it opens in battle), text and pictures as written. */
+export function EnemyHelp({ id, open }: { id: number; open?: boolean }) {
+  const { data } = useEnemyHelp();
+  const h = data?.[String(id)];
+  if (!h?.parts.length) return null;
+  return (
+    <details className="montd-enemy__help" open={open}>
+      <summary>{h.title || 'Battle hint'} <span className="montd-muted">(in-game text)</span></summary>
+      {h.parts.map(([kind, v], i) => (kind === 'img'
+        ? <img key={i} src={artUrl(v)} alt="" loading="lazy" />
+        : <p key={i} className="montd-ttext" lang="ja">{v}</p>))}
+    </details>
   );
 }

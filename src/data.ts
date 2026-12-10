@@ -272,6 +272,8 @@ export interface Stage {
 
 export interface Enemy {
   name: string;
+  /** the in-battle help window it opens (enemyhelp.json) */
+  help?: number;
   nick?: string;
   element: number;
   life: number;
@@ -379,6 +381,8 @@ export type RecipeLevel = { level: number; items: [string, number][] };
 export interface BeastBuff { min: number; max: number; ability?: number }
 
 export const useStages = () => useJson<Stage[]>(loader, 'stages');
+/** Battle hints by help window id: text and picture parts, in the game's order. */
+export const useEnemyHelp = () => useJson<Record<string, { title: string; parts: ['t' | 'img', string][] }>>(loader, 'enemyhelp');
 export const useEnemies = () => useJson<Record<string, Enemy>>(loader, 'enemies');
 export const useStageMap = (id: number | undefined) => useJson<StageMap>(loader, id ? `maps/${id}` : null);
 export const useShops = () => useJson<Shop[]>(loader, 'shops');

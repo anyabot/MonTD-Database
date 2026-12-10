@@ -281,7 +281,7 @@ summary.montd-shop__head { cursor: pointer; }
 .montd-nowrap { white-space: nowrap; }
 
 /* ---- enemy cards (stage Enemies tab, enemy page) */
-.montd-enemies { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
+.montd-enemies { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
 .montd-enemies > * { min-width: 0; }
 .montd-enemy { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--hub-border); border-radius: var(--hub-radius-md); background: var(--hub-surface-raised); }
 .montd-enemy__head { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 10px; align-items: center; }
@@ -345,3 +345,14 @@ summary.montd-shop__head { cursor: pointer; }
 .montd-card--static { cursor: default; }
 .montd-card--static:hover { border-color: var(--hub-border); background: var(--hub-surface); }
 .montd-card__links { display: flex; flex-wrap: wrap; gap: 12px; }
+
+/* enemy card: stats on the left, abilities and the battle hint on the right when there is room */
+.montd-enemy__main, .montd-enemy__side { display: grid; gap: 10px; align-content: start; min-width: 0; }
+@media (min-width: 960px) {
+  .montd-enemy { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); column-gap: 24px; align-items: start; }
+  .montd-enemy__head { grid-column: 1 / -1; }
+}
+.montd-enemy__help summary { cursor: pointer; font-weight: 600; }
+.montd-enemy__help img { display: block; max-width: min(100%, 480px); margin: 8px 0; border-radius: var(--hub-radius-sm); }
+.montd-weather-pick { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 16px; }
+.montd-weather-pick .hub-btn--primary .montd-muted { color: inherit; opacity: 0.75; }

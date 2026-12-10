@@ -61,7 +61,7 @@ export default function EnemyDetail() {
       <div className="montd-stack">
         {e.text && <Panel title="Description"><p className="montd-ttext">{e.text}</p></Panel>}
         <Panel title="Stats" note="Base values (100% strength). A stage scales HP and attack by its enemy strength.">
-          <EnemyCard id={Number(id)} e={e} rev={100} names={names ?? undefined} talents={talents ?? undefined} />
+          <EnemyCard id={Number(id)} e={e} rev={100} names={names ?? undefined} talents={talents ?? undefined} helpOpen />
         </Panel>
         <Panel title="Appears in" note={`${appears.length} stages, grouped by kind. HP and attack at each stage's strength.`}>
           {!appears.length && <p className="montd-muted">Not placed in any stage.</p>}
