@@ -105,7 +105,8 @@ const HIDDEN_ACTION = new Set([
 ]);
 
 const TIMING: Record<string, string> = {
-  Passive: '', EarlyPassive: '', Status: '', Attack: 'On attack', Block: 'When blocking', Organize: 'In formation',
+  // Block is "when hit" (被弾時 / 攻撃を受けた時 in the texts), not blocking (that is the IsBlock condition)
+  Passive: '', EarlyPassive: '', Status: '', Attack: 'On attack', Block: 'When hit', Organize: 'In formation',
   PreOrganize: 'In formation', Summon: 'On deploy', Sortie: 'On sortie', Evacuate: 'On retreat', Dead: 'On death',
   Lost: 'When lost', SkillStart: 'On skill start', SkillFinish: 'On skill end', Critical: 'On critical hit',
   Heal: 'On heal', ReceivedHeal: 'When healed', BattleStart: 'At battle start', Avoidance: 'On evade',
@@ -217,6 +218,10 @@ function condText(c: Cond, names: EffectNames): string {
   }
 }
 
+/** Actions whose timing is part of what they are: damage dealt applies on attacks, damage taken when hit. */
+const IMPLIED_ATTACK = new Set(['DamageUp']);
+const IMPLIED_HIT = new Set(['DamageCut', 'Avoidance', 'FixedDamage', 'DamageReflection']);
+
 /** Conditions that only wire effects together (or name a quest, a character or an internal counter). */
 const SKIP_COND = new Set(['GiveTalent', 'CharaId', 'GiveLottery', 'PrivateGeneralCounter', 'IsOwner', 'QuestId', 'SpecialActionId',
   'SkillNo', 'EntryPoint', 'ExtraIndex', 'JobId', 'SortieChara', 'SortieOwnerToken', 'TrainingActiveCheck', 'AliasNumber',
@@ -307,8 +312,9 @@ function actionText(name: string, p: (i: number) => number | null, names: Effect
       const extra = name.endsWith('IgnoreAbility') ? ', ignores abilities' : '';
       return b === 4 ? `Heal ${a}% of ${of}` : `Damage: ${a}% of ${of}${hit(b)}${extra}`;
     }
-    case 'DirectAttackPower': case 'DirectAttackPowerEnableAttacker': return `Damage: ${a}% of attack${hit(b)}`;
-    case 'DirectAttackActual': return a >= LASTS_FOREVER / 10 ? 'Defeated instantly' : `${a} damage${hit(b)}`;
+    // hit type 4 heals instead of hurting
+    case 'DirectAttackPower': case 'DirectAttackPowerEnableAttacker': return b === 4 ? `Heal ${a}% of attack` : `Damage: ${a}% of attack${hit(b)}`;
+    case 'DirectAttackActual': return b === 4 ? `Heal ${a}` : a >= LASTS_FOREVER / 10 ? 'Defeated instantly' : `${a} damage${hit(b)}`;
     case 'DirectAttackActualIgnoreAbility': return a >= LASTS_FOREVER / 10 ? 'Defeated instantly' : `${a} damage${hit(b)}, ignores abilities`;
     case 'DirectHeal': return b === 1 ? `Heal ${a}% of max HP` : b === 2 ? `Heal ${a}% of attack` : `Heal ${a}`;
     case 'FixedHeal': return `Healing received fixed at ${a}`;
@@ -414,7 +420,18 @@ export function effectsOf(talents: TalentParams, fx: Fx[] | undefined, names: Ef
   if (!fx) return [];
   const [rate, addRate] = skill && level !== undefined ? skillRates(skill, level) : [0, 0];
   const out: EffectLine[] = [];
-  fx.forEach(([id, timing, range, trig, act], i) => {
+  // AddTalent [n] hands talent group n (the talents with condition GiveTalent n) to its own targets: those talents
+  // then act as the targets' effects ("enemies in range deal ×0.65 damage"), under the giver's conditions
+  const giveTalent = Number(Object.entries(names.cond).find(([, v]) => v === 'GiveTalent')?.[0]);
+  const givers = new Map<number, Fx>();
+  fx.forEach((f, i) => {
+    if (names.action[f[0]] === 'AddTalent') givers.set(talentValue(talents[i], 0, 0, rate, addRate) ?? 0, f);
+  });
+  fx.forEach(([id, timing, range, trigOwn, act], i) => {
+    const given = [...trigOwn, ...act].find((c) => c[0] === giveTalent && givers.has(c[1][0] ?? 0));
+    const giver = given ? givers.get(given[1][0] ?? 0) : undefined;
+    const trig = giver ? [...giver[3], ...giver[4], ...trigOwn] : trigOwn;
+    if (giver) range = giver[2];
     const p = (k: number) => talentValue(talents[i], k, 0, rate, addRate);
     let text: string | null;
     if (id <= 500) text = names.buff[id] ? buffText(names.buff[id], p(0) ?? 0) : null;
@@ -431,7 +448,11 @@ export function effectsOf(talents: TalentParams, fx: Fx[] | undefined, names: Ef
       if (g && groups.has(g)) conds[groups.get(g)!] += ` or ${text}`;
       else { if (g) groups.set(g, conds.length); conds.push(text); }
     }
-    const t = TIMING[names.timing[timing] ?? ''] ?? humanize(names.timing[timing] ?? '');
+    const timingName = names.timing[timing] ?? '';
+    // a damage modifier works on attacks / on being hit by nature: saying so is not a condition
+    const implied = (timingName === 'Attack' && IMPLIED_ATTACK.has(names.action[id] ?? ''))
+      || (timingName === 'Block' && IMPLIED_HIT.has(names.action[id] ?? ''));
+    const t = implied ? '' : TIMING[timingName] ?? humanize(timingName);
     const when = [...new Set([t, ...conds].filter(Boolean))].join(', ');
     const who = RANGE[names.range[range] ?? ''];
     const first = text.match(NUM)?.[0];
@@ -442,7 +463,39 @@ export function effectsOf(talents: TalentParams, fx: Fx[] | undefined, names: Ef
       ...(when ? { when } : {}), ...(who && who !== 'Self' ? { who } : {}),
     });
   });
-  return mergeAlternatives(out);
+  return mergeElements(mergeAlternatives(out), names);
+}
+
+/** Lines that differ only by one element name, wherever it appears ("Range +50, Fire element, on Fire tiles" for
+ *  each element), become one line listing the elements; later mentions in the conditions read "matching". */
+function mergeElements(lines: EffectLine[], names: EffectNames): EffectLine[] {
+  const els = Object.values(names.elementEn ?? {}).filter(Boolean);
+  if (!els.length) return lines;
+  const re = new RegExp(`\\b(${els.join('|')})\\b`, 'g');
+  const groups = new Map<string, { line: EffectLine; list: string[]; inText: boolean }>();
+  const out: (EffectLine | string)[] = [];
+  for (const line of lines) {
+    const found = new Set([...`${line.text} | ${line.when ?? ''}`.matchAll(re)].map((m) => m[1]));
+    if (found.size !== 1) { out.push(line); continue; }
+    const [el] = found;
+    const sub = (x: string) => x.replace(re, '{E}');
+    const key = `${sub(line.text)}§${sub(line.when ?? '')}§${line.who ?? ''}`;
+    const g = groups.get(key);
+    if (g) { if (!g.list.includes(el)) g.list.push(el); continue; }
+    groups.set(key, { line, list: [el], inText: re.test(line.text) });
+    re.lastIndex = 0;
+    out.push(key);
+  }
+  return out.map((x) => {
+    if (typeof x !== 'string') return x;
+    const { line, list, inText } = groups.get(x)!;
+    if (list.length === 1) return line;
+    const all = list.join(' / ');
+    let first = !inText;
+    const when = line.when?.replace(re, () => { if (first) { first = false; return all; } return 'matching'; });
+    const text = inText ? line.text.replace(re, all) : line.text;
+    return { ...line, text, key: text.replace(NUM, 'N'), ...(when ? { when } : {}) };
+  });
 }
 
 /** Lines with the same effect whose conditions differ in one place only ("6+ Fire units", "6+ Water units")

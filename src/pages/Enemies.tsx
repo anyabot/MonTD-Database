@@ -2,14 +2,23 @@ import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { EmptyState, FilterChip, FilterPanel, FilterRow, ListToolbar, LoadState, Pager, SearchBox } from '@altterisk/game-hub';
 import { paginate } from '@altterisk/game-hub/filters';
-import { img, useEnemies, useNames, useStages } from '../data';
+import { img, useEffectNames, useEnemies, useNames, useStages, type Enemy } from '../data';
+import { tribeEn } from '../enemyParts';
 
 const PAGE_SIZE = 100;
+
+/** "880" or "880–3,080" over an enemy's versions. */
+function span(list: Enemy[], key: 'life' | 'power' | 'defense' | 'mdef' | 'range'): string {
+  const v = list.map((e) => e[key]);
+  const [lo, hi] = [Math.min(...v), Math.max(...v)];
+  return lo === hi ? lo.toLocaleString() : `${lo.toLocaleString()}–${hi.toLocaleString()}`;
+}
 
 /** Every enemy that appears in a stage, with its base stats (stages scale HP and attack by their strength %). */
 export default function Enemies() {
   const { data, loading, error } = useEnemies();
   const { data: names } = useNames();
+  const { data: fxNames } = useEffectNames();
   const { data: stages } = useStages();
   const [params, setParams] = useSearchParams();
   const [open, setOpen] = useState(false);
@@ -22,10 +31,19 @@ export default function Enemies() {
     if (key !== 'page') n.delete('page');
     setParams(n, { replace: true });
   };
-  const all = useMemo(() => Object.entries(data ?? {}).map(([id, e]) => ({ id: Number(id), ...e })), [data]);
+  // one row per enemy name: the game gives a returning enemy a new id (own stats or abilities) in many stages
+  const all = useMemo(() => {
+    const byName = new Map<string, (Enemy & { id: number; versions: (Enemy & { id: number })[] })>();
+    for (const [id, e] of Object.entries(data ?? {})) {
+      const v = { id: Number(id), ...e };
+      const g = byName.get(e.name);
+      if (g) g.versions.push(v); else byName.set(e.name, { ...v, versions: [v] });
+    }
+    return [...byName.values()];
+  }, [data]);
   const shown = useMemo(() => {
     const w = q.trim().toLowerCase();
-    return all.filter((e) => (!element || String(e.element) === element) && (!w || `${e.id} ${e.name} ${e.nick ?? ''} ${e.tribe ?? ''}`.toLowerCase().includes(w)));
+    return all.filter((e) => (!element || String(e.element) === element) && (!w || `${e.versions.map((v) => v.id).join(' ')} ${e.name} ${e.nick ?? ''} ${e.tribe ?? ''}`.toLowerCase().includes(w)));
   }, [all, q, element]);
   const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
   const cur = Math.min(page, pages);
@@ -51,7 +69,7 @@ export default function Enemies() {
       )}
       <ListToolbar
         search={<SearchBox value={q} onChange={(v) => set('q', v || null)} placeholder="Search by name, tribe or ID" label="Search enemies" />}
-        count={`${shown.length} enemies`}
+        count={`${shown.length} enemies (${shown.reduce((n, e) => n + e.versions.length, 0)} versions)`}
       />
       <LoadState loading={loading} error={error} />
       {data && !shown.length && <EmptyState title="No enemies match" hint="Change the search or the element." />}
@@ -64,19 +82,27 @@ export default function Enemies() {
               <tr key={e.id}>
                 <td data-label="Enemy" className="montd-cell-name">
                   <span className="montd-inline-icon"><img src={img.char(e.icon, 0, true)} alt="" loading="lazy" />
-                    <span><Link to={`/enemies/${e.id}`}>{e.name}</Link> <span className="hub-id">#{e.id}</span><span className="montd-muted"> {[names?.elementEn[e.element] ?? names?.element[e.element], e.tribe].filter(Boolean).join(' · ')}</span></span>
+                    <span><Link to={`/enemies/${e.id}`}>{e.name}</Link> <span className="hub-id">#{e.id}</span>
+                      {e.versions.length > 1 && <span className="montd-muted"> · {e.versions.length} versions</span>}<span className="montd-muted"> {[names?.elementEn[e.element] ?? names?.element[e.element], tribeEn(e.tribe, fxNames ?? undefined)].filter(Boolean).join(' · ')}</span></span>
                   </span>
                 </td>
-                <td data-label="HP">{e.life.toLocaleString()}</td>
-                <td data-label="Attack">{e.power.toLocaleString()}</td>
-                <td data-label="Defense">{e.defense}</td>
-                <td data-label="Magic def.">{e.mdef}</td>
-                <td data-label="Range">{e.range}</td>
+                <td data-label="HP">{span(e.versions, 'life')}</td>
+                <td data-label="Attack">{span(e.versions, 'power')}</td>
+                <td data-label="Defense">{span(e.versions, 'defense')}</td>
+                <td data-label="Magic def.">{span(e.versions, 'mdef')}</td>
+                <td data-label="Range">{span(e.versions, 'range')}</td>
                 <td data-label="Appears in" className="montd-cell-wide">
-                  {(e.stages ?? []).slice(0, 3).map((sid, i) => (
-                    <span key={sid}>{i > 0 && ', '}<Link to={`/stages/${sid}`}>{stageName(sid)}</Link></span>
-                  ))}
-                  {(e.stages?.length ?? 0) > 3 && <span className="montd-muted"> +{(e.stages?.length ?? 0) - 3}</span>}
+                  {(() => {
+                    const st = [...new Set(e.versions.flatMap((v) => v.stages ?? []))];
+                    return (
+                      <>
+                        {st.slice(0, 3).map((sid, i) => (
+                          <span key={sid}>{i > 0 && ', '}<Link to={`/stages/${sid}`}>{stageName(sid)}</Link></span>
+                        ))}
+                        {st.length > 3 && <span className="montd-muted"> +{st.length - 3}</span>}
+                      </>
+                    );
+                  })()}
                 </td>
               </tr>
             ))}

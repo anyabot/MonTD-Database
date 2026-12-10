@@ -32,7 +32,7 @@ export function enemyStats(e: Enemy, rev = 100): [string, string][] {
 }
 
 /** A tribe's English name from its Japanese one (enemy data stores the name). */
-function tribeEn(jp: string | undefined, names: EffectNames | undefined): string {
+export function tribeEn(jp: string | undefined, names: EffectNames | undefined): string {
   if (!jp) return '';
   const id = Object.entries(names?.tribe ?? {}).find(([, v]) => v === jp)?.[0];
   return (id && names?.tribeEn?.[id]) || jp;
