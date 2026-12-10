@@ -55,7 +55,7 @@ export default function App() {
       resetKey={pathname}
       displayFont
       footer={{
-        links: [{ label: 'Source', href: 'https://github.com/Altterisk-Sites/MonTD-Database' }],
+        links: [{ label: 'Source', href: 'https://github.com/anyabot/MonTD-Database' }],
         legal: 'Monster Musume TD art and data © DMM GAMES. Fan-made site, not affiliated with the game\'s publisher.',
       }}
     >
