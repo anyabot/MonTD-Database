@@ -5,8 +5,9 @@ import {
   UnitTile, routerLinks, useListContext,
 } from '@altterisk/game-hub';
 import { paginate } from '@altterisk/game-hub/filters';
+import { releasedWithin, useNow } from '@altterisk/game-hub/time';
 import {
-  RARITIES, RARITY_TIER, displayName, img, jobIcon, newDate, seriesOf, useCharacters, useNames, type Character, type Names,
+  RARITIES, RARITY_TIER, byRelease, displayName, img, jobIcon, seriesOf, useCharacters, useNames, type Character, type Names,
 } from '../data';
 import { useTalents } from '../data';
 import { useBuffRows } from '../buffRows';
@@ -26,7 +27,7 @@ const HAS: [key: string, label: string, test: (c: Character) => boolean][] = [
 ];
 
 const SORTS: [string, string][] = [
-  ['id', 'ID ascending'], ['-id', 'ID descending'], ['rarity', 'Rarity'], ['name', 'Name'], ['new', 'Newest first'],
+  ['id', 'ID ascending'], ['-id', 'ID descending'], ['rarity', 'Rarity'], ['name', 'Name'], ['new', 'Newest release'],
 ];
 
 const csv = (v: string | null) => (v ? v.split(',').filter(Boolean) : []);
@@ -104,7 +105,7 @@ export default function Characters() {
   };
 
   const all = data ?? [];
-  const latest = useMemo(() => newDate(all), [all]);
+  const now = useNow(60_000);
   const seriesList = useMemo(() => [...new Set(all.map((c) => seriesOf(c.id)))].sort(), [all]);
   const elements = useMemo(() => [...new Set(all.map((c) => c.element).filter((e): e is number => e != null))].sort((a, b) => a - b), [all]);
   /** main classes (named by their first rank) and their subclass chains (named from the 2nd class change) */
@@ -141,7 +142,7 @@ export default function Characters() {
     if (sort === '-id') list.sort((a, b) => b.id - a.id);
     else if (sort === 'rarity') list.sort((a, b) => rarityRank(b) - rarityRank(a) || a.id - b.id);
     else if (sort === 'name') list.sort((a, b) => (a.kana ?? '￿').localeCompare(b.kana ?? '￿', 'ja') || a.id - b.id);
-    else if (sort === 'new') list.sort((a, b) => b.first.localeCompare(a.first) || b.id - a.id);
+    else if (sort === 'new') return byRelease(list);
     return list;
   }, [all, query, show, rarity.join(), element.join(), main.join(), sub.join(), names, series.join(), has.join(), sort]);
 
@@ -245,7 +246,7 @@ export default function Characters() {
                 {HAS.filter(([, , t]) => t(c)).map(([k, l]) => <span key={k} className="hub-badge hub-badge--accent">{l}</span>)}
               </>
             ) : undefined}
-            flag={latest && c.first === latest ? NEW_FLAG : undefined} />
+            flag={now !== null && releasedWithin(c.released, now) ? NEW_FLAG : undefined} />
         ))}
       </UnitGrid>
       {pages > 1 && pager}

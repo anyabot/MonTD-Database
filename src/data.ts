@@ -32,6 +32,8 @@ export interface Character {
   id: number;
   skins: number[];
   first: string;
+  /** release date (YYYY-MM-DD): first featured by a gacha or sold/awarded by a shop; absent when not known */
+  released?: string;
   battle?: string;
   poses?: string[];
   voices?: string[];
@@ -223,11 +225,9 @@ export function jobIcon(job: number, names: Names | undefined): string {
 /** ID series: the first digit of a character ID groups them in the game's own numbering. */
 export const seriesOf = (id: number) => `${String(id)[0]}xxxx`;
 
-/** The first-seen date that counts as new: the newest date in the list, unless every entry shares the first
- *  import's date (then nothing is new). */
-export function newDate(items: readonly { first: string }[]): string {
-  const dates = items.map((x) => x.first).filter(Boolean).sort();
-  return dates.length && dates[dates.length - 1] > dates[0] ? dates[dates.length - 1] : '';
+/** Characters by release, newest first (ties: newest card); those without a known release date go last, by id. */
+export function byRelease<T extends { id: number; released?: string }>(list: readonly T[]): T[] {
+  return [...list].sort((a, b) => (b.released ?? '').localeCompare(a.released ?? '') || b.id - a.id);
 }
 
 // ---- stages, enemies, Divine Beasts, exchange (build_more.py)

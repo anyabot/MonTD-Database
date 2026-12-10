@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { HomeHero, LoadState, SectionHead, SectionTiles, UnitGrid, UnitTile, routerLinks } from '@altterisk/game-hub';
-import { displayName, img, newDate, useCharacters, useMeta, SITE_NAME } from '../data';
+import { byRelease, displayName, img, useCharacters, useMeta, SITE_NAME } from '../data';
 import { HOME_ART } from '../homeArt';
 
 const renderLink = routerLinks(Link, 'to');
@@ -9,9 +9,9 @@ export default function Home() {
   const { data: chars, loading, error } = useCharacters();
   const { data: meta } = useMeta();
   const n = meta?.counts ?? {};
-  const latest = chars ? newDate(chars) : '';
-  // the newest update's characters, else the highest IDs
-  const fresh = chars ? (latest ? chars.filter((c) => c.first === latest) : [...chars].sort((a, b) => b.id - a.id)).slice(0, 12) : [];
+  // the latest releases (characters, not outfits), newest first
+  const fresh = chars ? byRelease(chars.filter((c) => !c.outfit && c.released)).slice(0, 12) : [];
+  const latest = fresh[0]?.released;
 
   return (
     <>
@@ -23,7 +23,7 @@ export default function Home() {
         links={[{ href: '/characters', label: 'Characters' }, { href: '/stages', label: 'Stages' }, { href: '/gallery', label: 'Gallery' }]}
         renderLink={renderLink}
       />
-      <SectionHead title={latest ? 'New characters' : 'Latest characters'} note={latest ? `First seen ${latest}` : undefined}
+      <SectionHead title="Latest characters" note={latest ? `Newest release ${latest}` : undefined}
         more={{ href: '/characters?sort=new', label: 'All characters' }} renderLink={renderLink} />
       <LoadState loading={loading} error={error} />
       <UnitGrid density="icon" className="montd-home-units">

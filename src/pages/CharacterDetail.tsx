@@ -93,7 +93,7 @@ export default function CharacterDetail() {
             )}
             {c.outfit && <MetaChip label="Outfit" value={c.outfit} />}
             {!c.card && <MetaChip label="Series" value={seriesOf(c.id)} href={`/characters?series=${seriesOf(c.id)}`} renderLink={renderLink} />}
-            {c.first && <MetaChip label="First seen" value={c.first} />}
+            {c.released && <MetaChip label="Released" value={c.released} />}
           </MetaChips>
         )}
       />
