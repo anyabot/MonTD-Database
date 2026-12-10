@@ -9,6 +9,7 @@ import {
 import { rewardItems } from '../rewards';
 import { EnemyCard } from '../enemyParts';
 import { StageMapView, routeColour } from '../stageMap';
+import { artUrl } from '../assets';
 import { NOT_FOUND_META } from '../meta';
 import { usePageMeta } from '../usePageMeta';
 
@@ -150,7 +151,7 @@ export default function StageDetail() {
         meta={(
           <MetaChips>
             <MetaChip label="Kind" value={STAGE_CATEGORY[s.cat] ?? s.cat} href={`/stages?cat=${s.cat}`} renderLink={renderLink} />
-            <MetaChip label="Stamina" value={s.stamina} />
+            <MetaChip label="Stamina" value={s.stamina} icon={<img src={artUrl('/img/wallet/instant_stamina.webp')} alt="" />} />
             <MetaChip label="Rec. level" value={s.lv} />
             {s.rev !== 100 && <MetaChip label="Enemy strength" value={`${s.rev}%`} />}
             {s.limit ? <MetaChip label="Time limit" value={battleTime(s.limit)} /> : null}

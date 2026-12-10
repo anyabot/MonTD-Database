@@ -1,10 +1,14 @@
 import { useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { EmptyState, ListToolbar, LoadState, Panel, RewardGrid, SearchBox } from '@altterisk/game-hub';
+import { useNow } from '@altterisk/game-hub/time';
 import { useShops, useWallets, type Shop } from '../data';
 import { WalletIcon, rewardItems, walletOf } from '../rewards';
+import { jst, period, statusOf, type Status } from '../when';
 
 const RESET: Record<string, string> = { daily: 'per day', weekly: 'per week', monthly: 'per month' };
+/** The shop list's sections, in order; ended shops start folded away. */
+const SECTIONS: [Status, string][] = [['now', 'Open now'], ['always', 'Always open'], ['soon', 'Coming'], ['ended', 'Ended']];
 
 /** Exchange shops: what each event currency, medal or ticket buys (real-money packs are left out). */
 export default function Exchange() {
@@ -18,12 +22,25 @@ export default function Exchange() {
     if (v) n.set(key, v); else n.delete(key);
     setParams(n, { replace: true });
   };
+  const now = useNow(60_000) ?? Date.now();
   const all = data ?? [];
   const shops = useMemo(() => {
     const w = q.trim().toLowerCase();
     return w ? all.filter((s) => `${s.name} ${s.items.map((i) => i.name).join(' ')}`.toLowerCase().includes(w)) : all;
   }, [all, q]);
-  const shop: Shop | undefined = all.find((s) => s.id === shopId) ?? shops[0];
+  // open shops closing soonest first, ended ones most recent first
+  const sections = useMemo(() => SECTIONS.map(([status, title]) => ({
+    status, title,
+    list: shops.filter((s) => statusOf(s.start, s.end, now) === status)
+      .sort((a, b) => (status === 'ended' ? jst(b.end) - jst(a.end) : status === 'now' ? jst(a.end) - jst(b.end) : 0)),
+  })).filter((x) => x.list.length), [shops, now]);
+  const shop: Shop | undefined = all.find((s) => s.id === shopId) ?? sections[0]?.list[0];
+  const tab = (s: Shop) => (
+    <button key={s.id} type="button" className={`montd-shop__tab${s.id === shop?.id ? ' is-active' : ''}`}
+      onClick={() => set('shop', String(s.id))} aria-current={s.id === shop?.id ? 'page' : undefined}>
+      {s.name}<span className="montd-muted"> {s.items.length}</span>
+    </button>
+  );
 
   return (
     <>
@@ -37,14 +54,19 @@ export default function Exchange() {
       {shop && (
         <div className="montd-shop">
           <nav className="montd-shop__list" aria-label="Shops">
-            {shops.map((s) => (
-              <button key={s.id} type="button" className={`montd-shop__tab${s.id === shop.id ? ' is-active' : ''}`}
-                onClick={() => set('shop', String(s.id))} aria-current={s.id === shop.id ? 'page' : undefined}>
-                {s.name}<span className="montd-muted"> {s.items.length}</span>
-              </button>
-            ))}
+            {sections.map((x) => (x.status === 'ended' && !q ? (
+              <details key={x.status} className="montd-shop__group" open={x.list.some((s) => s.id === shop.id)}>
+                <summary className="montd-shop__head">{x.title} <span className="montd-muted">{x.list.length}</span></summary>
+                {x.list.map(tab)}
+              </details>
+            ) : (
+              <div key={x.status} className="montd-shop__group">
+                <h2 className="montd-shop__head">{x.title} <span className="montd-muted">{x.list.length}</span></h2>
+                {x.list.map(tab)}
+              </div>
+            )))}
           </nav>
-          <Panel title={shop.name} note={[shop.start, shop.end].filter(Boolean).join(' – ') || undefined}>
+          <Panel title={shop.name} note={period(shop.start, shop.end) || 'Always open'}>
             <div className="hub-table-wrap">
               <table className="hub-table hub-table--stack">
                 <thead><tr><th scope="col">Item</th><th scope="col">Price</th><th scope="col">Limit</th><th scope="col">Contents</th></tr></thead>

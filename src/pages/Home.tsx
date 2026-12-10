@@ -6,16 +6,10 @@ import {
   byRelease, displayName, img, useArt, useCharacters, useEvents, useGachas, useMeta, useStages, SITE_NAME, type GameEvent,
 } from '../data';
 import { HOME_ART } from '../homeArt';
+import { jst } from '../when';
 
 const renderLink = routerLinks(Link, 'to');
 
-/** Game times are Japan time; event openings are stored 1000 years early ("1026/12/03" = 2026/12/03). */
-function jst(s: string | undefined): number {
-  const m = /^(\d{4})[-/](\d{2})[-/](\d{2})[ T]?(\d{2}:\d{2}(?::\d{2})?)?/.exec(s ?? '');
-  if (!m) return NaN;
-  const year = Number(m[1]) < 2000 ? Number(m[1]) + 1000 : Number(m[1]);
-  return Date.parse(`${year}-${m[2]}-${m[3]}T${(m[4] ?? '00:00').padEnd(8, ':00').slice(0, 8)}+09:00`);
-}
 /** "12/03 11:00" in Japan time */
 const short = (t: number) => new Date(t).toLocaleString('en-US', { timeZone: 'Asia/Tokyo', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).replace(',', '');
 /** Permanent content closes decades ahead (2122): it is not "running" in the timed sense. */

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
-import { Link } from 'react-router-dom';
-import { LoadState, Panel } from '@altterisk/game-hub';
+import { Link, useSearchParams } from 'react-router-dom';
+import { LoadState, Panel, TabPanel, UrlTabs } from '@altterisk/game-hub';
 import { displayName, img, useCharacters, useEffectNames, useEnemies, useTalents } from '../data';
 import { effectsOf, type Fx } from '../effects';
 import { EffectList } from '../unitParts';
@@ -9,6 +9,7 @@ interface Source { kind: 'char' | 'enemy'; id: number; name: string; icon: numbe
 
 /** Every weather: what it does (its effect versions) and who brings it or benefits from it. */
 export default function Weather() {
+  const [params, setParams] = useSearchParams();
   const { data: names, loading, error } = useEffectNames();
   const { data: talents } = useTalents();
   const { data: chars } = useCharacters();
@@ -67,22 +68,37 @@ export default function Weather() {
       <p className="montd-muted">Some skills and enemy abilities change the weather for a while. Each weather has its own effects, and some
         units get stronger in a given weather.</p>
       <LoadState loading={loading} error={error} />
-      {info && (
-        <div className="montd-stack">
-          {info.map(({ w, jp, en, versions, by, likes }) => (
-            <Panel key={w} title={`${en} · ${jp}`}>
-              {versions.length > 0 ? versions.map(([vid, v]) => (
-                <div key={vid} className="montd-weather-fx">
-                  <p className="montd-ttext">{v.text}</p>
-                  {names && <EffectList items={effectsOf(v.talents, v.fx, names)} />}
-                </div>
-              )) : <p className="montd-muted">No effect data in the game files.</p>}
-              <SourceList title="Brought by" list={by} />
-              <SourceList title="Stronger in it" list={likes} />
-            </Panel>
-          ))}
-        </div>
-      )}
+      {info && (() => {
+        const cur = info.find((x) => String(x.w) === params.get('w')) ?? info[0];
+        if (!cur) return null;
+        const [first, ...rest] = cur.versions;
+        const version = ([vid, v]: (typeof cur.versions)[number]) => (
+          <div key={vid} className="montd-weather-fx">
+            <p className="montd-ttext">{v.text}</p>
+            {names && <EffectList items={effectsOf(v.talents, v.fx, names)} />}
+          </div>
+        );
+        return (
+          <>
+            <UrlTabs label="Weather" idBase="montd-weather" active={String(cur.w)}
+              onChange={(v) => { const n = new URLSearchParams(params); if (v === String(info[0].w)) n.delete('w'); else n.set('w', v); setParams(n, { replace: true }); }}
+              tabs={info.map((x) => ({ id: String(x.w), label: x.en, count: x.by.length + x.likes.length || undefined }))} />
+            <TabPanel tab={String(cur.w)} idBase="montd-weather">
+              <Panel title={`${cur.en} · ${cur.jp}`}>
+                {first ? version(first) : <p className="montd-muted">No effect data in the game files.</p>}
+                {rest.length > 0 && (
+                  <details className="montd-gacha__all">
+                    <summary>{rest.length} other version{rest.length > 1 ? 's' : ''} (same weather from other skills, with other numbers or targets)</summary>
+                    {rest.map(version)}
+                  </details>
+                )}
+                <SourceList title="Brought by" list={cur.by} />
+                <SourceList title="Stronger in it" list={cur.likes} />
+              </Panel>
+            </TabPanel>
+          </>
+        );
+      })()}
     </>
   );
 }

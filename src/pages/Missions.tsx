@@ -4,9 +4,12 @@ import { Breadcrumbs, EmptyState, ListToolbar, LoadState, Pager, Panel, RewardGr
 import { paginate } from '@altterisk/game-hub/filters';
 import { MISSION_TYPE, img, useArt, useEvents, useMissions, useWallets, type Mission } from '../data';
 import { rewardItems } from '../rewards';
+import { useNow } from '@altterisk/game-hub/time';
+import { period, statusOf } from '../when';
 
 const renderLink = routerLinks(Link, 'to');
 const PAGE_SIZE = 100;
+const CARD_PAGE = 24;
 const EVENT = 4;
 /** Tab order: events first, as the game lists them. */
 const ORDER = [EVENT, 1, 2, 3, 5, 6, 7];
@@ -37,6 +40,7 @@ export default function Missions() {
   const { data: events } = useEvents();
   const { data: art } = useArt();
   const [params, setParams] = useSearchParams();
+  const now = useNow(60_000) ?? Date.now();
   const all = data ?? [];
   const types = useMemo(() => ORDER.filter((t) => all.some((m) => m[1] === t)), [all]);
   const type = Number(params.get('type') ?? EVENT);
@@ -79,22 +83,38 @@ export default function Missions() {
       <UrlTabs label="Mission type" idBase="montd-missions" active={String(type)} onChange={(v) => set({ type: v === String(EVENT) ? null : v, ev: null, q: null })}
         tabs={types.map((t) => ({ id: String(t), label: MISSION_TYPE[t] ?? `#${t}`, count: all.filter((m) => m[1] === t).length }))} />
       <LoadState loading={loading} error={error} />
-      {type === EVENT && !ev && data && (
-        <div className="montd-cards">
-          {groups.map((g) => {
-            const banner = bannerOf(g.ev?.banner);
-            return (
-              <button key={g.id} type="button" className="montd-card" onClick={() => set({ ev: String(g.id) })}>
-                {banner ? <img className="montd-card__art" src={banner} alt="" loading="lazy" /> : <span className="montd-card__art montd-card__art--none" />}
-                <span className="montd-card__body">
-                  <span className="montd-card__title">{g.ev?.name ?? 'Other event missions'}</span>
-                  <span className="montd-muted">{g.ev?.close ? `Until ${g.ev.close.slice(0, 10)}` : ''} · {g.list.length} missions</span>
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      )}
+      {type === EVENT && !ev && data && (() => {
+        const card = (g: (typeof groups)[number]) => {
+          const banner = bannerOf(g.ev?.banner);
+          return (
+            <button key={g.id} type="button" className="montd-card" onClick={() => set({ ev: String(g.id) })}>
+              {banner ? <img className="montd-card__art" src={banner} alt="" loading="lazy" /> : <span className="montd-card__art montd-card__art--none" />}
+              <span className="montd-card__body">
+                <span className="montd-card__title">{g.ev?.name ?? 'Other event missions'}</span>
+                <span className="montd-muted">{[g.ev && period(g.ev.open, g.ev.close), `${g.list.length} missions`].filter(Boolean).join(' · ')}</span>
+              </span>
+            </button>
+          );
+        };
+        const running = groups.filter((g) => g.ev && statusOf(g.ev.open, g.ev.close, now) !== 'ended');
+        const past = groups.filter((g) => !running.includes(g));
+        const pages = Math.max(1, Math.ceil(past.length / CARD_PAGE));
+        const cur = Math.min(page, pages);
+        return (
+          <>
+            {running.length > 0 && (
+              <>
+                <h2 className="montd-subhead">Running now</h2>
+                <div className="montd-cards">{running.map(card)}</div>
+              </>
+            )}
+            <h2 className="montd-subhead">Past events <span className="montd-muted">({past.length})</span></h2>
+            {pages > 1 && <Pager page={cur} pages={pages} onPage={(p) => set({ page: p > 1 ? String(p) : null })} />}
+            <div className="montd-cards">{paginate(past, cur, CARD_PAGE).map(card)}</div>
+            {pages > 1 && <Pager page={cur} pages={pages} onPage={(p) => set({ page: p > 1 ? String(p) : null })} />}
+          </>
+        );
+      })()}
       {(type !== EVENT || ev) && (
         <>
           {open && (
