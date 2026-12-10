@@ -5,7 +5,7 @@ story art and voices, plus equipment icons and event art.
 
 A React (Vite) site on the shared [game-hub](https://github.com/Altterisk/game-hub) shell. The data under
 `public/data/` is loaded as static files; art is served from the [Altterisk-Sites](https://github.com/Altterisk-Sites) `MonTD-assets`
-repositories through jsDelivr (see `.env.production`).
+repositories (see `.env.production`).
 
 ## Run
 
