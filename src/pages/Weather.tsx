@@ -5,7 +5,7 @@ import { displayName, img, useCharacters, useEffectNames, useEnemies, useTalents
 import { effectsOf, type Fx } from '../effects';
 import { EffectList } from '../unitParts';
 
-interface Source { kind: 'char' | 'enemy'; id: number; name: string; icon: number; via: string }
+interface Source { kind: 'char' | 'enemy'; id: number; name: string; icon: number; via: string; versions?: number }
 
 /** Every weather: what it does (its effect versions) and who brings it or benefits from it. */
 export default function Weather() {
@@ -43,11 +43,16 @@ export default function Weather() {
         const hit = [...(c.skills ?? []).map((s) => `skills:${s.id}`), ...(c.abilities ?? []).map((a) => `abilities:${a.id}`)].find((k) => want.has(k));
         if (hit) out.push({ kind: 'char', id: c.id, name: displayName(c), icon: c.id, via: talents[hit.startsWith('skills') ? 'skills' : 'abilities'][hit.split(':')[1]]?.name ?? '' });
       }
+      // one entry per enemy name: the same enemy comes back with its own id in many stages
+      const byName = new Map<string, Source>();
       for (const [eid, e] of Object.entries(enemies ?? {})) {
         const hit = (e.abilities ?? []).map((a) => `abilities:${a}`).find((k) => want.has(k));
-        if (hit) out.push({ kind: 'enemy', id: Number(eid), name: e.name, icon: e.icon, via: talents.abilities[hit.split(':')[1]]?.name ?? '' });
+        if (!hit) continue;
+        const seen = byName.get(e.name);
+        if (seen) { seen.versions = (seen.versions ?? 1) + 1; continue; }
+        byName.set(e.name, { kind: 'enemy', id: Number(eid), name: e.name, icon: e.icon, via: talents.abilities[hit.split(':')[1]]?.name ?? '' });
       }
-      return out;
+      return [...out, ...byName.values()];
     };
     return Object.entries(names.weather ?? {}).map(([wid, [jp, en]]) => {
       const w = Number(wid);
@@ -90,8 +95,10 @@ function SourceList({ title, list }: { title: string; list: Source[] }) {
       <ul className="montd-chiplinks">
         {list.map((s) => (
           <li key={`${s.kind}${s.id}`}>
-            <Link to={s.kind === 'char' ? `/characters/${s.id}` : `/enemies/${s.id}`} className="montd-inline-icon" title={s.via}>
+            <Link to={s.kind === 'char' ? `/characters/${s.id}` : `/enemies/${s.id}`} className="montd-inline-icon"
+              title={s.versions ? `${s.via} · ${s.versions} enemy versions (other stats or stages); this links the first` : s.via}>
               <img src={img.char(s.icon, 0, true)} alt="" loading="lazy" />{s.name}
+              {s.versions && <span className="montd-muted">×{s.versions}</span>}
             </Link>
           </li>
         ))}
