@@ -321,3 +321,13 @@
 .montd-chapter--text { min-height: 72px; border: 1px solid var(--hub-border); border-radius: var(--hub-radius-md); background: var(--hub-surface-raised); }
 .montd-chapter--text img { position: absolute; left: 8px; top: 8px; width: 72px; height: auto; }
 .montd-chapter--text span { position: static; padding: 28px 12px 10px; }
+
+/* ---- home: now running */
+.montd-running { display: grid; align-items: start; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); margin-bottom: 24px; }
+.montd-running > * { min-width: 0; }
+.montd-running__card { display: grid; overflow: hidden; border: 1px solid var(--hub-border); border-radius: var(--hub-radius-lg); background: var(--hub-surface); }
+.montd-running__art { display: block; width: 100%; aspect-ratio: 16 / 7; object-fit: cover; background: var(--hub-surface-raised); }
+.montd-running__body { display: grid; gap: 4px; padding: 12px 14px; justify-items: start; }
+.montd-running__title { font-weight: 600; }
+.montd-running__units { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.montd-running__units img { width: 44px; height: 44px; border-radius: var(--hub-radius-sm); }
