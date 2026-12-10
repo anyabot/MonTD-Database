@@ -25,6 +25,8 @@ interface Section {
   /** stage chapter -> quest_chapter_data id, for sections the game splits into chapter buttons */
   chapter?: (s: Stage) => string;
   events?: 'event' | 'substory';
+  /** sections that are one resident event: its stages in order (event type) */
+  eventType?: number;
   secret?: boolean;
 }
 const SECTIONS: Section[] = [
@@ -34,14 +36,18 @@ const SECTIONS: Section[] = [
   { key: 'special', title: 'Special Challenge', cats: [8], art: 'quest_btntopchallengeoff', chapter: (s) => String(1000 + s.chapter) },
   { key: 'boss', title: 'Boss Challenge', cats: [5], art: 'quest_btntopbossoff' },
   { key: 'dungeon', title: 'Dungeon Defense', cats: [6, 7], art: 'quest_btntopdungeontoff' },
-  { key: 'labyrinth', title: 'Great Labyrinth', cats: [9], art: 'quest_btntoplabyrinthoff' },
+  // 魔獣の大迷宮: a resident event (type 5) whose floors drop exclusive-weapon materials
+  { key: 'labyrinth', title: 'Great Labyrinth', cats: [4], art: 'quest_btntoplabyrinthoff', eventType: 5 },
   { key: 'secret', title: 'Monster Girl Secrets', cats: [11], art: 'quest_btntopsecretoff', secret: true },
   { key: 'temple', title: 'Forbidden Temple', cats: [12], art: 'quest_btntoptempletoweroff' },
   { key: 'training', title: 'Training Quests', cats: [3], art: 'quest_btntoptrainingoff', chapter: (s) => String(s.chapter) },
   { key: 'sugoroku', title: 'Sugoroku', cats: [10] },
 ];
 /** Old links used the category number (?cat=5). */
-const sectionOf = (cat: string | null) => SECTIONS.find((x) => x.key === cat) ?? SECTIONS.find((x) => x.events === undefined && x.cats.includes(Number(cat)));
+const sectionOf = (cat: string | null) => SECTIONS.find((x) => x.key === cat)
+  ?? SECTIONS.find((x) => x.events === undefined && x.eventType === undefined && x.cats.includes(Number(cat)));
+/** Event types that have their own section, so the Events section leaves them out. */
+const OWN_SECTION = new Set(SECTIONS.map((x) => x.eventType).filter((x): x is number => x !== undefined));
 const questArt = (name: string) => artUrl(`/img/quest/${name}.webp`);
 
 /** Chapter titles in English where they are plain chapter numbers or the training materials. */
@@ -104,14 +110,19 @@ export default function Stages() {
 
   const subStory = useMemo(() => new Set(menu?.substory ?? []), [menu]);
   const eventsOf = (kind: 'event' | 'substory') => (events ?? [])
-    .filter((e) => e.stages?.length && (kind === 'substory') === subStory.has(e.id))
+    .filter((e) => e.stages?.length && !OWN_SECTION.has(e.type) && (kind === 'substory') === subStory.has(e.id))
     .sort((a, b) => (b.open ?? '').localeCompare(a.open ?? '') || b.id - a.id);
   const bannerOf = (e: GameEvent) => {
     const files = art?.events.find((x) => x.id === e.banner)?.files;
     const f = files?.find((x) => x.startsWith('banner_event')) ?? files?.[0];
     return e.banner && f ? img.event(e.banner, f) : null;
   };
-  const count = (s: Section) => (s.events ? eventsOf(s.events).length : all.filter((x) => s.cats.includes(x.cat)).length);
+  const residentStages = (type: number) => {
+    const ids = new Set((events ?? []).filter((e) => e.type === type).flatMap((e) => e.stages ?? []));
+    return all.filter((x) => ids.has(x.id)).sort((a, b) => a.id - b.id);
+  };
+  const count = (s: Section) => (s.events ? eventsOf(s.events).length
+    : s.eventType !== undefined ? residentStages(s.eventType).length : all.filter((x) => s.cats.includes(x.cat)).length);
 
   const searching = q.trim().length > 0;
   const shown = useMemo(() => {
@@ -123,6 +134,7 @@ export default function Stages() {
       const ids = new Set(ev?.stages ?? []);
       return ev ? all.filter((s) => ids.has(s.id)) : [];
     }
+    if (section.eventType !== undefined) return residentStages(section.eventType);
     if (section.secret) {
       const g = menu?.secret.find((x) => String(x.id) === sub);
       const ids = new Set(g?.quests ?? []);
@@ -130,6 +142,7 @@ export default function Stages() {
     }
     const list = all.filter((s) => section.cats.includes(s.cat));
     return section.chapter ? (sub ? list.filter((s) => section.chapter!(s) === sub) : []) : list;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [all, q, section, sub, events, menu]);
   const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
   const cur = Math.min(page, pages);
