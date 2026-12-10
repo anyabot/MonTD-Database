@@ -1,3 +1,4 @@
+import { gameTextSetting, tlName } from './gameText';
 // Quick search entries and link hover cards for the hub shell (SiteShell search, EntityPreview).
 import { PreviewCard, querySuggest, type SearchEntry } from '@altterisk/game-hub';
 import { computeBuffRows } from './buffRows';
@@ -6,7 +7,7 @@ import type { EffectNames } from './effects';
 import type { Talents } from './talentText';
 import { displayName, img, loader, type Character, type Names } from './data';
 
-const chars = () => loader.load<Character[]>('characters');
+const chars = () => loader.load<Character[]>(tlName('characters', gameTextSetting.get()));
 const names = () => loader.load<Names>('names');
 
 /** Every character and outfit (name, kana, title, ID), the named equipment, and the site's pages. */
@@ -67,7 +68,7 @@ export function charQuerySuggest(text: string): Promise<SearchEntry[]> {
     compile: (q, _items, data: { n: Names; t: Talents; b: ReturnType<typeof computeBuffRows>['byUnit'] } | null) =>
       compileCharQuery(q, { names: data?.n, talents: data?.t, buffs: data?.b ?? new Map() }),
     load: async () => {
-      const [cs, n, t, fx] = await Promise.all([chars(), names(), loader.load<Talents>('talents'), loader.load<EffectNames>('effectnames')]);
+      const [cs, n, t, fx] = await Promise.all([chars(), names(), loader.load<Talents>(tlName('talents', gameTextSetting.get())), loader.load<EffectNames>('effectnames')]);
       return { n, t, b: computeBuffRows(cs, t, fx).byUnit };
     },
     sort: (a, b) => (b.rarity ?? '').length - (a.rarity ?? '').length || a.id - b.id,

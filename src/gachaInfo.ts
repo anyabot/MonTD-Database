@@ -30,8 +30,8 @@ export const RULES = [
   { id: 'limited', label: 'Limited pulls', test: (g: Gacha) => !!g.pulls?.some((p) => p.limit && !p.daily) },
   { id: 'medal', label: 'Gacha medals', test: (g: Gacha) => !!g.pulls?.some((p) => p.bonus?.some((b) => b[0] === 'gachamedal')) },
   { id: 'featured', label: 'Featured units', test: (g: Gacha) => !!g.pickup?.length },
-  { id: 'rerun', label: 'Rerun', test: (g: Gacha) => g.title.includes('復刻') },
-  { id: 'collab', label: 'Collab', test: (g: Gacha) => /コラボ/.test(g.title) },
+  { id: 'rerun', label: 'Rerun', test: (g: Gacha) => (g.titleJa ?? g.title).includes('復刻') },
+  { id: 'collab', label: 'Collab', test: (g: Gacha) => /コラボ/.test(g.titleJa ?? g.title) },
   { id: 'beginner', label: 'Beginner', test: (g: Gacha) => !!g.beginner },
 ] as const;
 export type RuleId = (typeof RULES)[number]['id'];

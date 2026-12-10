@@ -67,6 +67,8 @@ const lerp = ([a, b]: [number, number], rate: number) => a * (1 - rate) + b * ra
 const num = (v: number) => (Number.isInteger(v) ? String(v) : String(Math.round(v * 100) / 100));
 
 const STAT_NAME: Record<string, string> = { hp: 'HP', attack: '攻撃力', defense: '防御力', mdefense: '魔法耐性' };
+const STAT_NAME_EN: Record<string, string> = { hp: 'HP', attack: 'ATK', defense: 'DEF', mdefense: 'MDEF' };
+const JA = /[\u3040-\u30ff\u4e00-\u9fff]/;
 
 export interface TextPart {
   text: string;
@@ -113,7 +115,7 @@ export function fillText(text: string, talents: TalentParams, level?: number, sk
     const stat = /^(hp|attack|defense|mdefense),\[(.+)$/.exec(body);
     if (stat) {
       const v = tagValue(stat[2], talents, rate, addRate, skill);
-      out.push({ text: v ? `${STAT_NAME[stat[1]]}×${v}` : m[0], value: !!v });
+      out.push({ text: v ? `${(JA.test(text) ? STAT_NAME : STAT_NAME_EN)[stat[1]]}×${v}` : m[0], value: !!v });
       continue;
     }
     const v = tagValue(body, talents, rate, addRate, skill);

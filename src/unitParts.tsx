@@ -42,7 +42,7 @@ export function TalentText({ parts }: { parts: TextPart[] }) {
     <span className="montd-ttext">
       {parts.map((p, i) => (p.awake
         ? <span key={i} className="montd-ttext__awake" title={p.awake === 'awaked' ? 'When awakened' : 'When not awakened'}>
-            {p.awake === 'awaked' ? '覚醒: ' : '未覚醒: '}{p.text}
+            {/[\u3040-\u30ff\u4e00-\u9fff]/.test(p.text) ? (p.awake === 'awaked' ? '覚醒: ' : '未覚醒: ') : (p.awake === 'awaked' ? 'Awakened: ' : 'Not awakened: ')}{p.text}
           </span>
         : <span key={i} className={p.value ? 'montd-ttext__value' : undefined}>{p.text}</span>))}
     </span>

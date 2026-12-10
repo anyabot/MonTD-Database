@@ -1,5 +1,6 @@
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { EntityPreview, SiteShell, homeLink, routerLinks, type HubMenuGroup, type NavIconName } from '@altterisk/game-hub';
+import { EntityPreview, SegmentedButtons, SettingRow, SiteShell, homeLink, routerLinks, type HubMenuGroup, type NavIconName } from '@altterisk/game-hub';
+import { gameTextSetting, useGameText } from './gameText';
 import { HUB_GAME } from './data';
 import { charQuerySuggest, loadPreview, previewKey, renderPreview, searchEntries } from './hubExtras';
 import { LIST_META } from './meta';
@@ -32,6 +33,7 @@ export default function App() {
   const { pathname } = useLocation();
   usePageMeta(LIST_META[pathname.replace(/\/$/, '')] ?? null);
   const navigate = useNavigate();
+  const gameText = useGameText();
   const menu: HubMenuGroup[] = GROUPS.map(([title, items]) => ({
     title: title ?? undefined,
     items: items.map(([href, label, icon]) => ({ href, label, icon, active: isActive(pathname, href) })),
@@ -49,7 +51,18 @@ export default function App() {
       search={{ load: () => searchEntries(NAV.map(([href, label]) => [href, label])), navigate, suggest: charQuerySuggest }}
       renderLink={renderLink}
       settings={{
-        panel: { ids: true, sound: true, version: VERSION },
+        panel: {
+          ids: true, sound: true, version: VERSION,
+          sections: [{
+            title: 'Game text',
+            children: (
+              <SettingRow label="Language" hint="Item, shop, gacha, stage and enemy names, skill texts and briefings. English where translated, else the game's Japanese.">
+                <SegmentedButtons label="Game text language" selected={gameText} onToggle={(v) => gameTextSetting.set(v === 'ja' ? 'ja' : 'en')}
+                  options={[{ value: 'en', label: 'English' }, { value: 'ja', label: '日本語' }]} />
+              </SettingRow>
+            ),
+          }],
+        },
         feedback: FEEDBACK_URL ? { endpoint: FEEDBACK_URL, site: 'montd', version: VERSION } : undefined,
       }}
       resetKey={pathname}

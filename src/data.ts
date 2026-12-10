@@ -1,4 +1,5 @@
-import { createJsonLoader, useJson } from '@altterisk/game-hub/data';
+import { useJson } from '@altterisk/game-hub/data';
+import { rawLoader, tlName, translatingLoader, useGameText } from './gameText';
 import type { GameId, UnitTier } from '@altterisk/game-hub';
 import type { Talents } from './talentText';
 import type { EffectNames } from './effects';
@@ -181,23 +182,29 @@ export interface Meta {
   counts: Record<string, number>;
 }
 
-export const loader = createJsonLoader({ urls: (name) => [`/data/${name}.json`] });
+export const loader = translatingLoader(rawLoader);
 
-export const useCharacters = () => useJson<Character[]>(loader, 'characters');
-export const useItems = () => useJson<Items>(loader, 'items');
-export const useArt = () => useJson<Art>(loader, 'art');
-export const useMeta = () => useJson<Meta>(loader, 'meta');
-export const useNames = () => useJson<Names>(loader, 'names');
-export const useTalents = () => useJson<Talents>(loader, 'talents');
-export const useSubSkills = () => useJson<SubSkill[]>(loader, 'subskills');
+/** A data file in the chosen game-text language (English filled in where translated). */
+function useData<T>(name: string | null) {
+  const lang = useGameText();
+  return useJson<T>(loader, name === null ? null : tlName(name, lang));
+}
+
+export const useCharacters = () => useData<Character[]>('characters');
+export const useItems = () => useData<Items>('items');
+export const useArt = () => useData<Art>('art');
+export const useMeta = () => useData<Meta>('meta');
+export const useNames = () => useData<Names>('names');
+export const useTalents = () => useData<Talents>('talents');
+export const useSubSkills = () => useData<SubSkill[]>('subskills');
 
 /** Charms: the kinds (one per rarity) and the stat lines a charm can roll (values rolled per charm by the server). */
 export interface Charms {
   charms: { id: number; name: string; icon: number; rarity: string; rarityName: string; rarityEn: string }[];
   lines: { id: number; name: string; talent: number; text: string; search: string; param: number; maxParam: number }[];
 }
-export const useCharms = () => useJson<Charms>(loader, 'charms');
-export const useEffectNames = () => useJson<EffectNames>(loader, 'effectnames');
+export const useCharms = () => useData<Charms>('charms');
+export const useEffectNames = () => useData<EffectNames>('effectnames');
 
 export const img = {
   char: (id: number, skin = 0, small = false) => artUrl(`/img/char/${id}_${skin}${small ? '_s' : ''}.webp`),
@@ -385,15 +392,15 @@ export type RecipeLevel = { level: number; items: [string, number][] };
 
 export interface BeastBuff { min: number; max: number; ability?: number }
 
-export const useStages = () => useJson<Stage[]>(loader, 'stages');
+export const useStages = () => useData<Stage[]>('stages');
 /** Battle hints by help window id: text and picture parts, in the game's order. */
-export const useEnemyHelp = () => useJson<Record<string, { title: string; parts: ['t' | 'img', string][] }>>(loader, 'enemyhelp');
-export const useEnemies = () => useJson<Record<string, Enemy>>(loader, 'enemies');
-export const useStageMap = (id: number | undefined) => useJson<StageMap>(loader, id ? `maps/${id}` : null);
-export const useShops = () => useJson<Shop[]>(loader, 'shops');
-export const useBeasts = () => useJson<{ beasts: Beast[]; levelBuffs: BeastBuff[]; countBuffs: BeastBuff[] }>(loader, 'beasts');
+export const useEnemyHelp = () => useData<Record<string, { title: string; parts: ['t' | 'img', string][] }>>('enemyhelp');
+export const useEnemies = () => useData<Record<string, Enemy>>('enemies');
+export const useStageMap = (id: number | undefined) => useData<StageMap>(id ? `maps/${id}` : null);
+export const useShops = () => useData<Shop[]>('shops');
+export const useBeasts = () => useData<{ beasts: Beast[]; levelBuffs: BeastBuff[]; countBuffs: BeastBuff[] }>('beasts');
 /** "<kind>:<key>" -> [name, icon url | null] */
-export const useWallets = () => useJson<Record<string, [string, string | null]>>(loader, 'wallets');
+export const useWallets = () => useData<Record<string, [string, string | null]>>('wallets');
 
 /** The game's quest categories. */
 export const STAGE_CATEGORY: Record<number, string> = {
@@ -413,7 +420,7 @@ export interface GameEvent {
   /** exchange shop id */
   shop?: number;
 }
-export const useEvents = () => useJson<GameEvent[]>(loader, 'events');
+export const useEvents = () => useData<GameEvent[]>('events');
 
 /** One pull button of a banner (or one step of a step-up banner). */
 export interface GachaPull {
@@ -433,6 +440,8 @@ export interface GachaPull {
 export interface Gacha {
   id: string;
   title: string;
+  /** the game's own title (title is English when translated) */
+  titleJa?: string;
   start?: string;
   end?: string;
   type?: 'normal' | 'step';
@@ -449,13 +458,13 @@ export interface Gacha {
   units?: number[];
   text?: string;
 }
-export const useGachas = () => useJson<Gacha[]>(loader, 'gachas');
+export const useGachas = () => useData<Gacha[]>('gachas');
 /** "<kind>:<key>" -> [[stage or shop id, 'first' | 'clear' | 'drop' | 'high' | 'shop', chance %]] */
-export const useSources = () => useJson<Record<string, [number, string, number][]>>(loader, 'sources');
+export const useSources = () => useData<Record<string, [number, string, number][]>>('sources');
 
 /** [id, type (eMissionType), text, start, end, rewards, event id (0 = none)] */
 export type Mission = [number, number, string, string, string, Reward[], number];
-export const useMissions = () => useJson<Mission[]>(loader, 'missions');
+export const useMissions = () => useData<Mission[]>('missions');
 export const MISSION_TYPE: Record<number, string> = {
   1: 'Normal', 2: 'Daily', 3: 'Weekly', 4: 'Event', 5: 'Beginner panel', 6: 'Total login', 7: 'Start dash',
 };
@@ -480,8 +489,8 @@ export interface StoryEntry {
 }
 /** One line of a story: a background change, a speaker's line, narration, or a choice between options. */
 export type StoryLine = ['bg', string] | ['say', string, string] | ['n', string] | ['sel', string[]];
-export const useStoryIndex = () => useJson<StoryEntry[]>(loader, 'story/index');
-export const useStory = (id: string | undefined) => useJson<StoryLine[]>(loader, id ? `story/${id}` : null);
+export const useStoryIndex = () => useData<StoryEntry[]>('story/index');
+export const useStory = (id: string | undefined) => useData<StoryLine[]>(id ? `story/${id}` : null);
 export const storyBg = (file: string) => artUrl(`/img/story/${file}.webp`);
 /** The stories read one after another with this one: the same chapter, event, character or group, in order. */
 export const storyGroupKey = (e: StoryEntry) =>
