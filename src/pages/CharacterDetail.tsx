@@ -5,7 +5,8 @@ import {
   Breadcrumbs, EmptyState, VoiceLineList, useVolume, InfoBox, LoadState, MetaChip, MetaChips, PageHeader, Panel, TabPanel, UnitNeighbors, UrlTabs, routerLinks,
 } from '@altterisk/game-hub';
 import { sentence } from '@altterisk/game-hub/meta';
-import { displayName, img, jobIcon, seriesOf, useCharacters, useNames, useTalents } from '../data';
+import { displayName, img, jobIcon, seriesOf, useCharacters, useNames, useStoryIndex, useTalents } from '../data';
+import { episodeTitle } from './Story';
 import { AbilityList, ClassAbilities, ClassChain, HowToGet, SkillCard, SkillPanel, StatCalculator, UniqueWeapon, chainOf } from '../unitParts';
 import { SpineView, type SpineEntry } from '../SpineView';
 import { NOT_FOUND_META } from '../meta';
@@ -28,11 +29,15 @@ export default function CharacterDetail() {
   const [params, setParams] = useSearchParams();
   /** the class picked in the stat calculator; the overview's class ability follows it */
   const [pick, setPick] = useState<{ id: string; job: number } | null>(null);
+  const { data: storyIndex } = useStoryIndex();
+  const stories = useMemo(() => (storyIndex ?? []).filter((e) => e.kind === 'unit' && c?.card && e.card === c.card)
+    .sort((a, b) => (a.side ?? 0) - (b.side ?? 0) || a.order - b.order), [storyIndex, c]);
   const tabs = [
     { id: 'overview', label: 'Overview' }, { id: 'skills', label: 'Skills' }, { id: 'growth', label: 'Growth' },
-    { id: 'art', label: 'Art & voice' }, { id: 'get', label: 'How to get' },
+    { id: 'art', label: 'Art & voice' }, { id: 'story', label: 'Story', count: stories.length, hidden: !stories.length },
+    { id: 'get', label: 'How to get' },
   ];
-  const tab = tabs.some((t) => t.id === params.get('tab')) ? params.get('tab')! : 'overview';
+  const tab = tabs.some((t) => t.id === params.get('tab') && !t.hidden) ? params.get('tab')! : 'overview';
   const setTab = (id: string) => { const n = new URLSearchParams(params); if (id === 'overview') n.delete('tab'); else n.set('tab', id); setParams(n, { replace: true }); };
   const elementName = c?.element != null ? names?.element[c.element] : undefined;
   const className = c?.class != null ? names?.class[c.class]?.name : undefined;
@@ -189,6 +194,19 @@ export default function CharacterDetail() {
                   <EmptyState title="No art yet" hint="Battle sprites, story art and voices appear once the game has downloaded them." />
                 )}
               </div>
+            </TabPanel>
+          )}
+          {tab === 'story' && (
+            <TabPanel tab="story" idBase="montd-char">
+              <Panel title="Stories" note="The game's text, in Japanese. Adult scenes are left out.">
+                <ul className="montd-story-eps">
+                  {stories.map((e) => (
+                    <li key={e.id}>
+                      <Link className="hub-btn hub-btn--sm" to={`/story/${e.id}`}>{e.side ? 'Side story: ' : ''}{episodeTitle(e)}</Link>
+                    </li>
+                  ))}
+                </ul>
+              </Panel>
             </TabPanel>
           )}
           {tab === 'get' && (

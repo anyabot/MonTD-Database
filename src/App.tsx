@@ -19,8 +19,8 @@ const GROUPS: [title: string | null, items: [href: string, label: string, icon: 
   [null, [['/', 'Home', 'home']]],
   ['Database', [['/characters', 'Characters', 'units'], ['/beasts', 'Divine Beasts', 'prince'], ['/equipment', 'Equipment', 'equipment'], ['/subskills', 'Sub skills', 'equipment'], ['/charms', 'Charms', 'equipment']]],
   ['Tools', [['/buffs', 'Buffs', 'buffs']]],
-  ['Play', [['/events', 'Events', 'events'], ['/stages', 'Stages', 'stages'], ['/enemies', 'Enemies', 'enemies'], ['/weather', 'Weather', 'stages'], ['/exchange', 'Exchange', 'collection'], ['/gachas', 'Gachas', 'gacha'], ['/missions', 'Missions', 'quests']]],
-  ['Art', [['/gallery', 'Gallery', 'banners']]],
+  ['Play', [['/events', 'Events', 'events'], ['/stages', 'Stages', 'stages'], ['/enemies', 'Enemies', 'enemies'], ['/weather', 'Weather', 'weather'], ['/exchange', 'Exchange', 'collection'], ['/gachas', 'Gachas', 'gacha'], ['/missions', 'Missions', 'quests']]],
+  ['Art', [['/gallery', 'Gallery', 'banners'], ['/story', 'Story', 'story']]],
 ];
 const NAV = GROUPS.flatMap(([, items]) => items);
 

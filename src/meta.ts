@@ -36,6 +36,7 @@ export const LIST_META: Record<string, PageMeta> = {
   '/gachas': { title: 'Gachas', description: 'Monster Musume TD gachas: periods, costs, featured characters and line-ups.' },
   '/missions': { title: 'Missions', description: 'Monster Musume TD missions: normal, daily, weekly and event missions with their rewards.' },
   '/buffs': { title: 'Buffs', description: 'Which Monster Musume TD characters give the biggest of each effect: attack, damage, defense, cost and more.' },
+  '/story': { title: 'Story', description: 'Monster Musume TD story text: the main story, event stories and every character\'s stories.' },
   '/gallery': { title: 'Gallery', description: 'Monster Musume TD gallery art, announcement images and event banners.' },
 };
 

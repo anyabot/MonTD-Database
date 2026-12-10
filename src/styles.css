@@ -331,3 +331,11 @@
 .montd-running__title { font-weight: 600; }
 .montd-running__units { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .montd-running__units img { width: 44px; height: 44px; border-radius: var(--hub-radius-sm); }
+
+/* Story */
+.montd-story-group { display: inline-flex; align-items: center; gap: 8px; }
+.montd-story-group img { border-radius: var(--hub-radius-sm); }
+.montd-story-eps { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.montd-story { max-width: 760px; margin: 16px auto; }
+.montd-story-bg { display: block; width: 100%; max-height: 160px; margin: 8px 0; object-fit: cover; border-radius: var(--hub-radius-md); }
+.montd-story-nav { display: flex; justify-content: space-between; gap: 8px; max-width: 760px; margin: 16px auto; }

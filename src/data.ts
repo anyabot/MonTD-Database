@@ -431,3 +431,31 @@ export const useMissions = () => useJson<Mission[]>(loader, 'missions');
 export const MISSION_TYPE: Record<number, string> = {
   1: 'Normal', 2: 'Daily', 3: 'Weekly', 4: 'Event', 5: 'Beginner panel', 6: 'Total login', 7: 'Start dash',
 };
+
+/** A story in the reader's index. Main-story episodes carry their chapter and quest; event episodes their event;
+ *  character episodes the card they belong to (side = a second, side story); the rest a group (and sub-group). */
+export interface StoryEntry {
+  id: string;
+  kind: 'main' | 'event' | 'unit' | 'other';
+  title: string;
+  order: number;
+  /** spoken and narrated lines */
+  lines: number;
+  quest?: number;
+  when?: 'before' | 'after' | '';
+  chapter?: string;
+  event?: number;
+  card?: number;
+  side?: 1;
+  group?: string;
+  sub?: string;
+}
+/** One line of a story: a background change, a speaker's line, narration, or a choice between options. */
+export type StoryLine = ['bg', string] | ['say', string, string] | ['n', string] | ['sel', string[]];
+export const useStoryIndex = () => useJson<StoryEntry[]>(loader, 'story/index');
+export const useStory = (id: string | undefined) => useJson<StoryLine[]>(loader, id ? `story/${id}` : null);
+export const storyBg = (file: string) => artUrl(`/img/story/${file}.webp`);
+/** The stories read one after another with this one: the same chapter, event, character or group, in order. */
+export const storyGroupKey = (e: StoryEntry) =>
+  e.kind === 'main' ? `m:${e.chapter}` : e.kind === 'event' && e.event ? `e:${e.event}` : e.kind === 'unit' ? `u:${e.card}`
+    : `o:${e.group ?? ''}:${e.sub ?? ''}`;
