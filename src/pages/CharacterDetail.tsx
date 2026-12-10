@@ -44,7 +44,7 @@ export default function CharacterDetail() {
   usePageMeta(!data ? null : !c ? NOT_FOUND_META : {
     title: c.outfit ? `${name} (${c.outfit})` : name,
     description: sentence(
-      `${c.title ? `【${c.title}】` : ''}${name}${c.outfit ? ` (${c.outfit})` : ''}, a Monster Musume TD character`,
+      `${name}${c.titleEn || c.title ? `, ${c.titleEn ?? c.title}` : ''}${c.outfit ? ` (${c.outfit})` : ''}, a Monster Musume TD character`,
       [c.rarity, elementName, className, c.tribe].filter(Boolean).join(' · '),
       c.skills?.length && talents ? `Skills: ${c.skills.map((x) => talents.skills[x.id]?.name).filter(Boolean).join(', ')}` : '',
     ),
@@ -132,7 +132,7 @@ export default function CharacterDetail() {
                         return (
                           <li key={v}>
                             <Link to={`/characters/${v}`} className="montd-inline-icon">
-                              <img src={img.char(v, 0, true)} alt="" loading="lazy" />{x ? `${x.title ? `【${x.title}】` : ''}${displayName(x)}` : `#${v}`}
+                              <img src={img.char(v, 0, true)} alt="" loading="lazy" />{x ? `${displayName(x)}${x.titleEn || x.title ? ` (${x.titleEn ?? x.title})` : ''}` : `#${v}`}
                             </Link>
                           </li>
                         );

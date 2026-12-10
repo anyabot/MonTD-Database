@@ -57,7 +57,7 @@ export default function Weather() {
     };
     return Object.entries(names.weather ?? {}).map(([wid, [jp, en]]) => {
       const w = Number(wid);
-      const versions = Object.entries(names.weatherFx ?? {}).filter(([, x]) => x.name === `天候変化(${jp})`);
+      const versions = Object.entries(names.weatherFx ?? {}).filter(([, x]) => (x.nameJa ?? x.name) === `天候変化(${jp})`);
       return { w, jp, en, versions, by: owners(sets.get(w)?.keys() ?? []), likes: owners(likes.get(w) ?? []) };
     });
   }, [names, talents, chars, enemies]);

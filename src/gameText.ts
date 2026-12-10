@@ -26,6 +26,22 @@ const FIELDS: Record<string, (d: Any, tl: Tl) => void> = {
   missions: (d, tl) => { for (const m of d) m[2] = tl(m[2]); },
   characters: (d, tl) => { for (const c of d) { c.text = tl(c.text); c.awakeBonus = tl(c.awakeBonus); } },
   beasts: (d, tl) => { for (const b of d.beasts) b.text = tl(b.text); },
+  // the Japanese maps (tribe, element, trait, jobSystem) stay: code finds ids by them; their English maps get filled
+  effectnames: (d, tl) => {
+    for (const k of ['traitEn', 'tribeEn', 'jobSystemEn', 'token', 'skillName']) for (const id in d[k] ?? {}) d[k][id] = tl(d[k][id]);
+    for (const k of ['status', 'curse', 'weatherFx']) for (const x of Object.values(d[k] ?? {}) as Any[]) {
+      x.nameJa = x.name; x.name = tl(x.name); x.text = tl(x.text);
+    }
+  },
+  names: (d, tl) => {
+    for (const k of ['rarity', 'subRarity', 'unique', 'items']) for (const id in d[k] ?? {}) d[k][id] = tl(d[k][id]);
+    for (const x of Object.values(d.equipment ?? {}) as Any[]) { x.name = tl(x.name); x.text = tl(x.text); }
+    for (const x of Object.values(d.class ?? {}) as Any[]) if (!x.en) x.en = tl(x.name);
+  },
+  charms: (d, tl) => {
+    for (const c of d.charms ?? []) { c.name = tl(c.name); c.rarityName = tl(c.rarityName); }
+    for (const l of d.lines ?? []) { l.name = tl(l.name); l.text = tl(l.text); }
+  },
 };
 
 /** A loader over `raw`: "<file>@en" gives the file with English filled in (from tl/<file>), any other name the

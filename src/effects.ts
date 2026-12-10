@@ -7,6 +7,8 @@ import { skillRates, talentValue, type SkillDef, type TalentParams } from './tal
 /** Effects defined in their own table (special statuses, buff fields, curses): the same shape skills use. */
 export interface NestedFx {
   name?: string;
+  /** the game's own name (name is English when translated) */
+  nameJa?: string;
   text?: string;
   duration?: number;
   talents: TalentParams;
