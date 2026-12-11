@@ -19,6 +19,9 @@ export interface SkillDef {
   /** Skills this one turns into (ChangeSkill: the next use; SkillRandom: one of them at random). */
   next?: number[];
   fx?: Fx[];
+  /** Bonuses the text states that the unit's ability or its tokens grant while the skill runs: one per enemy hit, or
+   *  one per summoned token. */
+  also?: { per: 'hit' | 'token'; token?: number; talents: TalentParams; fx: Fx[] }[];
 }
 
 export interface AbilityDef {

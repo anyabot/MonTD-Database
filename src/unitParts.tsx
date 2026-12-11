@@ -5,7 +5,7 @@ import { LevelControl, Panel, StatRows } from '@altterisk/game-hub';
 import { Link } from 'react-router-dom';
 import { img, jobIcon, rarityName, useEffectNames, useGachas, useSources, useStages, useWallets, type Character, type Names, type UniqueLevel } from './data';
 import { WalletIcon, walletOf } from './rewards';
-import { effectsOf, splashText, type EffectLine, type EffectNames } from './effects';
+import { effectsOf, skillEffects, splashText, type EffectLine, type EffectNames } from './effects';
 import { tx } from './i18n';
 import { fxText, fxWhen, fxWho } from './effectsJa';
 import { fillText, skillTimes, unitStat, type AbilityDef, type SkillDef, type StatKey, type Talents, type TextPart } from './talentText';
@@ -58,6 +58,9 @@ export function TalentText({ parts }: { parts: TextPart[] }) {
   );
 }
 
+/** Seconds; a negative duration never runs out (効果時間無限), 0 is a single use. */
+const durationText = (s: number) => (s < 0 ? tx('No time limit', '無制限') : s === 0 ? tx('Instant', '即時') : sec(s));
+
 export function SkillCard({ id, skill, slot, note, talents, hits }: { id: number; skill: SkillDef; slot: string; note?: ReactNode; talents: Talents; hits?: number }) {
   const [level, setLevel] = useState(skill.maxLevel);
   const t = skillTimes(skill, level);
@@ -77,12 +80,12 @@ export function SkillCard({ id, skill, slot, note, talents, hits }: { id: number
       )}
       <dl className="montd-skill__facts">
         {t.cool > 0 && <div><dt>{tx('Cool time', 'クールタイム')}</dt><dd>{sec(t.cool)}</dd></div>}
-        {t.duration > 0 && <div><dt>{tx('Duration', '効果時間')}</dt><dd>{sec(t.duration)}</dd></div>}
+        {t.duration !== 0 && <div><dt>{tx('Duration', '効果時間')}</dt><dd>{durationText(t.duration)}</dd></div>}
         {t.cost > 0 && <div><dt>{tx('Cost', 'コスト')}</dt><dd>{t.cost}</dd></div>}
         {hits && hits > 1 ? <div><dt>{tx('Hits per attack', '攻撃回数')}</dt><dd>{hits}</dd></div> : null}
       </dl>
       <p className="montd-skill__text"><TalentText parts={fillText(skill.text, skill.talents, level, skill)} /></p>
-      {fxNames && <EffectList items={effectsOf(skill.talents, skill.fx, fxNames, level, skill)} />}
+      {fxNames && <EffectList items={skillEffects(skill, fxNames, level)} />}
       {oc && (
         <div className="montd-skill__oc">
           <div className="montd-skill__head"><span className="hub-badge">OC</span><strong>{oc.name}</strong></div>
@@ -93,6 +96,9 @@ export function SkillCard({ id, skill, slot, note, talents, hits }: { id: number
       {followUps(id, talents).map(([fid, f]) => (
         <div key={fid} className="montd-skill__oc">
           <div className="montd-skill__head"><span className="hub-badge">{tx('Becomes', '変化後')}</span><strong>{f.name}</strong><span className="hub-id">#{fid}</span></div>
+          {skillTimes(f, level).duration !== t.duration && (
+            <dl className="montd-skill__facts"><div><dt>{tx('Duration', '効果時間')}</dt><dd>{durationText(skillTimes(f, level).duration)}</dd></div></dl>
+          )}
           <p className="montd-skill__text"><TalentText parts={fillText(f.text, f.talents, Math.min(level, f.maxLevel), f)} /></p>
           {fxNames && <EffectList items={effectsOf(f.talents, f.fx, fxNames, Math.min(level, f.maxLevel), f)} />}
         </div>

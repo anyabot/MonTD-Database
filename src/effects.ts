@@ -127,7 +127,7 @@ const TIMING: Record<string, string> = {
   // PlayAttack / SpecialAction: carried by an attack another effect triggers, which already says when
   PlayAttack: '', SpecialAction: '', EntryPoint: 'On reaching a set point', IndomitableFinish: 'On getting back up',
   Touch: 'When tapped', EvacuateSlaveNoDestroy: 'When a token retreats', AttributeBarrierBossNonBreak: '',
-  AttributeBarrierBossBreak: '',
+  AttributeBarrierBossBreak: '', SummonMatchAtter: 'on a tile of its own element',
 };
 
 const RANGE: Record<string, string> = {
@@ -267,15 +267,15 @@ const SKIP_COND = new Set(['GiveTalent', 'GiveLottery', 'IsOwner', 'SpecialActio
   'SkillNo', 'EntryPoint', 'ExtraIndex', 'JobId', 'SortieChara', 'SortieOwnerToken', 'TrainingActiveCheck', 'AliasNumber',
   'GiveLotterySeriesParameter', 'TouchArea', 'QuestCategory', 'IsTutorial', 'IsScenarioPlay', 'IsNotCleared', 'Exclusive']);
 
-/** A flat buff's third value: the stat its amount is a share of, read from the game texts
- *  (3: 相手の物理防御力を3%減少 (the stat itself), 2: 自身の基本攻撃力の10%, 1: 最大HPの, 11: 現在HPの, 12: 自身の攻撃力の, 13: 物理防御の, 18: 移動速度の). */
+/** A flat buff's third value: the stat its amount is a share of, whatever stat it changes (自身の基本攻撃力100％分最大HPが増加).
+ *  1..8 are the unit's own numbers before buffs, 11..18 its current ones. */
 const BASIS: Record<number, string> = {
-  1: 'max HP', 2: 'base', 3: 'same', 4: 'base magic defense', 11: 'current HP', 12: 'attack', 13: 'defense', 14: 'defense and magic defense', 18: 'move speed',
+  1: 'max HP', 2: 'base attack', 3: 'base defense', 4: 'base magic defense', 8: 'base move speed',
+  11: 'current HP', 12: 'attack', 13: 'defense', 14: 'magic defense', 18: 'move speed', 300: 'max HP',
 };
-/** A flat buff's fourth value names whose stat it is: 10046 the target's (減少値分全味方の攻撃力を増加: allies gain what
- *  was taken), 10020 the caster's (減少量は基本攻撃力に依存: an enemy loses a share of the caster's base attack). */
-const BASIS_OWNER: Record<number, string> = { 10046: "the target's ", 10020: 'own ' };
-export interface BuffExtra { basis?: number; ticks?: number | null; ofTarget?: boolean; owner?: number; scale?: number[] }
+/** whose: the unit the share is taken from, when the line alone would not say. It is always the unit that holds the
+ *  talent: the caster, or the target a talent was handed to (減少値分全味方の攻撃力を増加). */
+export interface BuffExtra { basis?: number; ticks?: number | null; whose?: string; scale?: number[] }
 
 /** A damage field: its damage, and what standing in it does (the field's own abilities). */
 function fieldText(f: NonNullable<EffectNames['dfield']>[string], names: EffectNames, depth: number): string {
@@ -331,11 +331,9 @@ function buffTextCore(name: string, v: number, extra: BuffExtra = {}): string | 
   if (m[2] === 'Rate') return `${stat} ${sign}${v}%${extra.ticks && extra.ticks > 0 ? lasting(extra.ticks) : ''}`;
   if (m[2] === 'Actual') {
     const b = extra.basis !== undefined ? BASIS[extra.basis] : undefined;
-    const whose = extra.ofTarget ? "the target's " : BASIS_OWNER[extra.owner ?? 0] ?? '';
+    const whose = extra.whose ?? '';
     const time = extra.ticks && extra.ticks > 0 ? lasting(extra.ticks) : '';
-    if (b === 'same') return `${stat} ${sign}${v}%${whose ? ` of ${whose}${stat.toLowerCase()}` : ''}${time}`;
-    const of = b === 'base' ? `base ${stat.toLowerCase()}` : b;
-    return of ? `${stat} ${sign}${v}% of ${whose}${of}${time}` : `${stat} ${sign}${v}${time}`;
+    return b ? `${stat} ${sign}${v}% of ${whose}${b}${time}` : `${stat} ${sign}${v}${time}`;
   }
   if (m[1] === 'TargetCount' && v === 0) return 'Does not attack';
   return `${stat} = ${v < 0 ? 'all' : v}`;
@@ -578,6 +576,7 @@ export function effectsOf(talents: TalentParams, fx: Fx[] | undefined, names: Ef
     const guest = !!giver && names.range[range] === 'Guest';
     if (giver) range = guest && ownHits ? Number(Object.entries(names.range).find(([, v]) => v === 'Owner')?.[0]) : giver[2];
     const p = (k: number) => talentValue(talents[i], k, 0, rate, addRate);
+    const selfOnly = names.range[fx[i][2]] === 'Owner' && !ownHits;
     let text: string | null;
     if (id <= 500 && names.buff[id] === 'MissileFixed') {
       // a changed missile matters when it splashes (攻撃範囲が拡大 / 範囲攻撃になる); a single-target one is only a look
@@ -590,7 +589,10 @@ export function effectsOf(talents: TalentParams, fx: Fx[] | undefined, names: Ef
     } else if (id <= 500) {
       const basis = talents[i]?.[0]?.[2];
       text = names.buff[id] ? buffText(names.buff[id], p(0) ?? 0, {
-        basis: basis?.length === 1 ? basis[0] : undefined, scale: basis?.length === 2 ? basis : undefined, ticks: p(1), ofTarget: guest, owner: talents[i]?.[0]?.[3]?.[0],
+        basis: basis?.length === 1 ? basis[0] : undefined, scale: basis?.length === 2 ? basis : undefined, ticks: p(1),
+        // a handed-over talent reads its holder's stats, unless it only changes that holder itself
+        whose: giver && names.range[giver[2]] !== 'Owner' ? (selfOnly ? '' : "the target's ")
+          : names.range[range] !== 'Owner' ? 'own ' : '',
       }) : null;
     }
     else text = statusText(id, p(0) ?? 0) ?? (names.action[id] ? actionText(names.action[id], p, names, depth, names.range[range]) : null);
@@ -654,6 +656,16 @@ export function effectsOf(talents: TalentParams, fx: Fx[] | undefined, names: Ef
   // all the tiles again (skipping only tiles already that element), so a later one can repaint an earlier one's tile
   return mergeElements(mergeAlternatives(out), names).map((l) => (/^Turns .* to [^/]+ \/ /.test(l.text)
     ? { ...l, text: `${l.text.replace(/ to (?=[^/]+ \/ )/, ' to each of ')}, in turn (a later change can repaint an earlier one)` } : l));
+}
+
+/** A skill's lines, with the bonuses its ability or tokens add while it runs ("also"). */
+export function skillEffects(skill: SkillDef, names: EffectNames, level: number): EffectLine[] {
+  const also = (skill.also ?? []).flatMap((x) => {
+    const per = x.per === 'hit' ? 'for each enemy hit, stacks' : `for each 「${names.token?.[x.token ?? 0] ?? ''}」 summoned in the battle`;
+    // the trigger itself ("On attack") is what "for each enemy hit" says
+    return effectsOf(x.talents, x.fx, names).map((l) => ({ ...l, when: [per, l.when?.replace(/^On attack(, |$)/, '')].filter(Boolean).join(', ') }));
+  });
+  return [...effectsOf(skill.talents, skill.fx, names, level, skill), ...also];
 }
 
 /** Lines that differ only by one element name, wherever it appears ("Range +50, Fire element, on Fire tiles" for

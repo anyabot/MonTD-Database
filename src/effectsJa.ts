@@ -41,10 +41,12 @@ const sec = (n: string) => `${n}秒`;
 /** "of base attack" bases: Attack +20% of base attack -> 攻撃力+基本攻撃力の20%. */
 const BASIS: Record<string, string> = {
   'attack': '攻撃力', 'base attack': '基本攻撃力', 'own attack': '自身の攻撃力', 'own max HP': '自身の最大HP', 'own base attack': '自身の基本攻撃力', 'max HP': '最大HP',
-  'current HP': '現在HP', 'HP': 'HP', 'defense': '物理防御', 'defense and magic defense': '物理防御と魔法防御', 'base defense': '基本物理防御',
+  'current HP': '現在HP', 'HP': 'HP', 'defense': '物理防御', 'base defense': '基本物理防御',
   'own base defense': '自身の基本物理防御', 'base magic defense': '基本魔法防御', 'own base magic defense': '自身の基本魔法防御',
   "the target's attack": '対象の攻撃力', "the target's base attack": '対象の基本攻撃力', "the target's move speed": '対象の移動速度',
-  "the target's defense": '対象の物理防御', 'base max hp': '基本最大HP',
+  "the target's defense": '対象の物理防御', "the target's base defense": '対象の基本物理防御',
+  'own defense': '自身の物理防御', 'magic defense': '魔法防御', 'own magic defense': '自身の魔法防御', 'own current HP': '自身の現在HP',
+  'move speed': '移動速度', 'own move speed': '自身の移動速度',
 };
 const HIT: Record<string, string> = { physical: '物理', magic: '魔法', piercing: '貫通' };
 const hit = (h?: string) => (h ? `（${HIT[h] ?? h}）` : '');
@@ -68,7 +70,6 @@ const LINE: Rule[] = [
   r(String.raw`([A-Za-z][A-Za-z -]*?) = (\d+|all)`, (_, stat, v) => (STAT[stat] ? `${STAT[stat]} = ${v === 'all' ? '全体' : v}` : null)),
   r(String.raw`([A-Za-z][A-Za-z -]*?) ×${N}`, (_, stat, v) => (STAT[stat] ? `${STAT[stat]}×${v}` : null)),
   r(String.raw`Skill (duration|wait) ([+-]?)${N}s`, (_, k, sign, v) => `${k === 'duration' ? 'スキル効果時間' : 'スキル再使用時間'}${sign || (Number(v) < 0 ? '' : '+')}${sec(v)}`),
-  r(String.raw`Max HP \+${N}% of base max hp`, (_, v) => `最大HP+基本最大HPの${v}%`),
   // ailment chance / resistance
   r(String.raw`([A-Za-z -]+) chance \+${N}%`, (_, a, v) => (ail(a) ? `${ail(a)}付与率+${v}%` : null)),
   r(String.raw`([A-Za-z -]+?) (duration )?resistance ${SIGNED}`, (_, a, d, v) => (ail(a) ? `${ail(a)}${d ? '時間' : ''}耐性${v.startsWith('-') ? v : `+${v.replace(/^\+/, '')}`}` : null)),
@@ -220,6 +221,9 @@ function effect(s: string): string | null {
 
 const CLAUSE: Rule[] = [
   r(String.raw`(own|enemy|battle) counter (>=|<=|>|<|=) ${N}`, (_, w, op, n) => `${({ own: '自身の', enemy: '敵共通の', battle: 'バトルの' } as Record<string, string>)[w]}カウンター${op === '=' ? 'が' : ''}${n}${({ '>=': '以上', '<=': '以下', '>': '超', '<': '未満', '=': '' } as Record<string, string>)[op]}`),
+  r('for each enemy hit', () => '命中した敵1体ごと'), r('stacks', () => '重複する'),
+  r('for each 「([^」]*)」 summoned in the battle', (_, t) => `バトル中に召喚した「${t}」1体ごと`),
+  r('on a tile of its own element', () => '自身と同じ属性のマスに配置中'),
   r('for each (.+?) among (.+)', (_, x, y) => `${WHO[y.charAt(0).toUpperCase() + y.slice(1)] ?? y}の${clause(x)}1体ごと`),
   r('for each (.+)', (_, y) => `${WHO[y.charAt(0).toUpperCase() + y.slice(1)] ?? y}1体ごと`),
   r('when awakened', () => '覚醒時'), r('when not awakened', () => '未覚醒時'), r('when not / awakened', () => '覚醒・未覚醒時'),
