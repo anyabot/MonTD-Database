@@ -90,10 +90,13 @@ const LINE: Rule[] = [
   r(String.raw`Damage equal to ${N}% of (attack|HP|current HP|max HP)(?: \((physical|magic|piercing)\))?(, ignores abilities)?`, (_, v, of, h, ig) =>
     `${BASIS[of] ?? of}の${v}%のダメージ${hit(h)}${ig ? '、アビリティ無視' : ''}`),
   r(String.raw`${N} damage(?: \((physical|magic|piercing)\))?(, ignores abilities)?`, (_, v, h, ig) => `${v}ダメージ${hit(h)}${ig ? '、アビリティ無視' : ''}`),
-  r(String.raw`Damage field: (?:${N} damage|${N}% of attack) \((physical|magic|piercing)\) every ${N}s for ${N}s`, (_, d, p, h, e, t) =>
-    `ダメージフィールド: ${d ? `${d}ダメージ` : `攻撃力の${p}%`}${hit(h)}を${sec(e)}ごと、${sec(t)}`),
+  r(String.raw`Damage field: (?:${N} damage|${N}% of attack)(?: \((physical|magic|piercing)\))? every ${N}s(?: for ${N}s| with no time limit)`, (_, d, p, h, e, t) =>
+    `ダメージフィールド: ${d ? `${d}ダメージ` : `攻撃力の${p}%`}${hit(h)}を${sec(e)}ごと、${t ? sec(t) : '時間無制限'}`),
+  r(String.raw`Calls in reinforcements(?: \(one of (\d+) waves\))?`, (_, n) => `増援を呼ぶ${n ? `（${n}種類のうち1つ）` : ''}`),
+  r('Revives its reinforcements', () => '増援を復活させる'), r('Skill ready at once', () => 'スキル準備時間を全て解消'),
+  r('Changes form to 「([^」]*)」', (_, x) => `「${x}」に変身`),
   r('Defeated instantly', () => '即死'),
-  r(String.raw`(Own|Enemy|Battle) counter ([+-]${N}| reset)`, (_, w, v) => `${({ Own: '自身の', Enemy: '敵共通の', Battle: 'バトルの' } as Record<string, string>)[w]}カウンター${v === ' reset' ? 'をリセット' : v}`),
+  r(String.raw`(Own|Enemy|Battle) counter ([+-]\d+|reset)`, (_, w, v) => `${({ Own: '自身の', Enemy: '敵共通の', Battle: 'バトルの' } as Record<string, string>)[w]}カウンター${v === 'reset' ? 'をリセット' : v}`),
   r(String.raw`HP set to ${N}%`, (_, v) => `HPを${v}%にする`),
   r(String.raw`Heal ${N}(?:% of (HP|max HP|own max HP|attack|own attack))?`, (_, v, of) => (of ? `${BASIS[of]}の${v}%回復` : `${v}回復`)),
   r(String.raw`Heals ${N}% of max HP on attack(?: \(${N}% chance\))?`, (_, v, c) => `攻撃時に最大HPの${v}%回復${c ? `（確率${c}%）` : ''}`),
@@ -186,10 +189,43 @@ function item(s: string): string {
   return /[ぁ-んァ-ヶ一-龯]/.test(s) && !/[A-Za-z]{3}/.test(s) ? s : s;
 }
 
+/** Where a special attack lands. */
+function place(s: string): string {
+  const up = /^up to (\d+) targets in its range$/.exec(s);
+  if (up) return `範囲内の最大${up[1]}体`;
+  return ({
+    'its target': '攻撃対象', "its target's position": '攻撃対象の位置', 'the area in front of it': '前方の範囲', 'the area around it': '周囲の範囲',
+    'a fixed spot on the map': 'マップの決まった位置', 'everyone in its range': '範囲内の全員', 'one target in its range': '範囲内の1体', 'its range': '射程内',
+    'everyone on the map': 'マップ全体', 'a line across the map': '直線上',
+  } as Record<string, string>)[s] ?? s;
+}
+
+/** A special attack's damage, area and windup: "300% of attack (physical), circle, radius 100, 2s windup". */
+function facts(s: string): string {
+  return s.replace(/^heals /, '回復 ').replace('no damage of its own', 'ダメージなし')
+    .replace(/([\d.]+)% of attack/, '攻撃力の$1%').replace(/(\d+) damage/, '$1ダメージ')
+    .replace(/ \((physical|magic|piercing)\)/, (_, h) => hit(h))
+    .replace(/every ([\d.]+)s for ([\d.]+)s/, '$1秒ごと・$2秒間').replace(/([\d.]+)s windup/, '予備動作$1秒')
+    .replace(/half circle, radius (\d+)/, '半円・半径$1').replace(/circle, radius (\d+)/, '円形・半径$1').replace(/square, (\d+) from the centre/, '正方形・中心から$1')
+    .replace(/rectangle (\d+) long, (\d+) wide/, '長方形・長さ$1・幅$2').replace(/cross, arms (\d+) long/, '十字・長さ$1').replace(/line (\d+) long, (\d+) wide/, '直線・長さ$1・幅$2')
+    .replace(/, /g, '、');
+}
+
 function effect(s: string): string | null {
   // count conditions merged into one line add up: "Attack +3% for each that holds (up to +18%)"
   const tok = /^(.+?) \(the token: (.+)\)$/.exec(s);
   if (tok) { const e = effect(tok[1]); return e ? `${e}（トークン：${list(tok[2])}）` : null; }
+  const special = /^Special attack #(\d+) on (.+?) \((.+)\)(?:: (.+))?$/.exec(s);
+  if (special) {
+    // the parenthesis holds its own: take the facts up to the one that closes them
+    const body = s.slice(s.indexOf(` on ${special[2]} (`) + special[2].length + 6);
+    let depth = 1; let end = 0;
+    while (end < body.length && depth) { if (body[end] === '(') depth += 1; else if (body[end] === ')') depth -= 1; end += 1; }
+    const rides = body.slice(end).replace(/^: /, '');
+    return `特殊攻撃#${special[1]}：${place(special[2])}（${facts(body.slice(0, end - 1))}）${rides ? `：${list(rides)}` : ''}`;
+  }
+  const roll = /^([\d.]+)% chance: (.+)$/.exec(s);
+  if (roll) { const e = effect(roll[2]); if (e) return `確率${roll[1]}%: ${e}`; }
   const forever = /^(.+) permanently$/.exec(s);
   if (forever) { const e = effect(forever[1]); return e ? `${e}（永続）` : null; }
   const grow = /^(.+) \(grows (over time; full after ([\d.]+)s|with damage taken; full at ([\d,]+) damage|as HP drops)\)$/.exec(s);
@@ -234,6 +270,7 @@ const CLAUSE: Rule[] = [
   r(String.raw`every ${N}s`, (_, t) => `${sec(t)}ごと`), r(String.raw`every ${N}s while waiting`, (_, t) => `待機中${sec(t)}ごと`),
   r(String.raw`after ${N}s`, (_, t) => `${sec(t)}後`), r(String.raw`after waiting ${N}s`, (_, t) => `${sec(t)}待機後`),
   r(String.raw`for the first ${N}s`, (_, t) => `最初の${sec(t)}`), r('after skill ends', () => 'スキル終了後'),
+  r(String.raw`with special attack #(\d+)`, (_, n) => `特殊攻撃#${n}と同時`), r('When a token retreats', () => 'トークン撤退時'),
   r('during skill', () => 'スキル中'), r('outside skill', () => 'スキル外'),
   r('during class action', () => 'クラスアクション中'), r('outside class action', () => 'クラスアクション外'),
   r('On attack', () => '攻撃時'), r('On attack launch', () => '攻撃開始時'), r('On critical hit', () => 'クリティカル時'),
@@ -327,7 +364,12 @@ const WHO: Record<string, string> = {
 };
 
 /** An effect line, its receiver or its conditions, in the page's language. */
-export const fxText = (s: string): string => (JA ? item(s) : s);
+export const fxText = (s: string): string => {
+  if (!JA) return s;
+  const whole = item(s);
+  // two effects of one talent ("Attack splashes: ...; Landing leaves ...")
+  return whole === s && s.includes('; ') ? list(s) : whole;
+};
 export const fxWho = (s: string): string => (JA ? WHO[s] ?? s : s);
 export const fxWhen = (s: string): string => (JA ? s.split(', ').map((c) => c.split(' or ').map(clause).join('または')).join('、') : s);
 /** A Buffs page effect name ("Attack N%", "Damage taken ×N", "Attack (flat)"): worded through the line rules with a

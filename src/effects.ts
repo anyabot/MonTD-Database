@@ -47,9 +47,18 @@ export interface EffectNames {
   tokenFx?: Record<string, NestedFx>;
   token?: Record<string, string>;
   skillName?: Record<string, string>;
+  /** ability id -> the options an AddTalentLottery rolls between */
+  lottery?: Record<string, NestedFx>;
+  special?: Record<string, SpecialAttack>;
+  /** enemy id -> name, for the forms enemies change into */
+  form?: Record<string, string>;
   /** the effects a weather brings (a ChangeWeather's 2nd value) */
   weatherFx?: Record<string, NestedFx>;
 }
+
+/** A boss's own attack. a: [type, windup ticks, % of attack, fixed damage, targets, hit type, shape, range, breadth,
+ *  active ticks, tick period, offset]; talents/fx: what its hits also do. */
+export interface SpecialAttack { a: number[]; talents?: TalentParams; fx?: Fx[]; fields?: number[] }
 
 /** [talentId, timing, range, triggerData, activeData]; a condition is [type, nums, options, target]. */
 export type Fx = [number, number, number, Cond[], Cond[]];
@@ -105,12 +114,13 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** Talents that only drive animation, effects or internal wiring. */
 const HIDDEN_BUFF = /^(Missile|TargetType|SortConfig|HitType|Motion|DrawSize)/;
 const HIDDEN_ACTION = new Set([
-  'PlayCharacterEffect', 'SetCharacterSpecialAction', 'ChangeAttackMotion', 'OpenEntryGroup', 'PlayAttack',
-  'AddPlayAuraEffect', 'PlayAuraEffect', 'ResetExistenceTime', 'SummonSlave', 'None', 'AddTalent',
+  'PlayCharacterEffect', 'ChangeAttackMotion', 'PlayAttack',
+  'AddPlayAuraEffect', 'PlayAuraEffect', 'ResetExistenceTime', 'None', 'AddTalent',
   // counters, scoring, motions and lotteries: internal wiring of other effects
   'SpecialRange',
   'ChangeAttackMotionSkill', 'ChangeWaitMotionSkill', 'ChangeAttackMotionSkillIfAttacking', 'ChangeWaitMotionSkillIfWaiting',
-  'ChangeMoveMotionSkillIfMoving', 'ExternalParam', 'ChangeEnemyScoreMultiplier', 'AddTalentLottery',
+  // ExternalParam does nothing in battle: it only holds a number for the skill's text
+  'ChangeMoveMotionSkillIfMoving', 'ExternalParam', 'ChangeEnemyScoreMultiplier',
   'ResetAttackCount', 'ChangeBgm', 'PlayEffectByPosition', 'SummonPlayModeChange', 'TempDisablePenetrationAttackStart',
   'TempDisablePenetrationAttackEnd', 'StartFeverMode', 'SkillTimeExtensionReset',
 ]);
@@ -230,6 +240,7 @@ function condText(c: Cond, names: EffectNames): string {
       const named = c[2][0] && /[<>]/.test(c[2][0]) && Object.keys(names.quest ?? {}).some((q) => Math.abs(Number(q) - n) < 100);
       return named ? '' : `${not ? 'outside' : 'in'} certain quests`;
     }
+    case 'SpecialActionId': return n ? `with special attack #${n}` : '';
     case 'Limit': return `up to ${n} times`;
     // counters a unit keeps (Private), enemies share (Enemy) or the battle keeps: timers and tallies (ショタマター: +60 on
     // deploy, -1 a second, buffs while >= 1, the last ten seconds slow down, at 0 the unit is stunned)
@@ -263,7 +274,7 @@ const IMPLIED_ATTACK = new Set(['DamageUp']);
 const IMPLIED_HIT = new Set(['DamageCut', 'Avoidance', 'FixedDamage', 'DamageReflection']);
 
 /** Conditions that only wire effects together (or name a quest, a character or an internal counter). */
-const SKIP_COND = new Set(['GiveTalent', 'GiveLottery', 'IsOwner', 'SpecialActionId',
+const SKIP_COND = new Set(['GiveTalent', 'GiveLottery', 'IsOwner',
   'SkillNo', 'EntryPoint', 'ExtraIndex', 'JobId', 'SortieChara', 'SortieOwnerToken', 'TrainingActiveCheck', 'AliasNumber',
   'GiveLotterySeriesParameter', 'TouchArea', 'QuestCategory', 'IsTutorial', 'IsScenarioPlay', 'IsNotCleared', 'Exclusive']);
 
@@ -281,7 +292,7 @@ export interface BuffExtra { basis?: number; ticks?: number | null; whose?: stri
 function fieldText(f: NonNullable<EffectNames['dfield']>[string], names: EffectNames, depth: number): string {
   const dmg = f.damageFixed ? `${f.damageFixed} damage` : `${f.damageRate}% of attack`;
   const inner = f.ability ? nestedText(f.ability, names, depth) : '';
-  return `Damage field: ${dmg}${hit(f.hitType)} every ${sec(f.damageDuration)} for ${sec(f.activeTime)}${inner ? `; ${inner}` : ''}`;
+  return `Damage field: ${dmg}${hit(f.hitType)} every ${sec(f.damageDuration)}${f.activeTime < 0 ? ' with no time limit' : ` for ${sec(f.activeTime)}`}${inner ? `; ${inner}` : ''}`;
 }
 
 /** A missile's splash in words: blastRange is a radius set like attack range; Rect and Laser add a breadth. */
@@ -412,6 +423,7 @@ function actionText(name: string, p: (i: number) => number | null, names: Effect
       // value 3: 1 = of max HP, 0 = of current HP (unset: the texts only say "HP"); hit type 4 heals instead
       const of = p(3) === 1 ? 'max HP' : p(3) === 0 ? 'current HP' : 'HP';
       const extra = name.endsWith('IgnoreAbility') ? ', ignores abilities' : '';
+      if (b !== 4 && a >= 1000 && p(3) === 1) return 'Defeated instantly';
       return b === 4 ? `Heal ${a}% of ${of}` : `Damage equal to ${a}% of ${of}${hit(b)}${extra}`;
     }
     // hit type 4 heals instead of hurting
@@ -423,7 +435,10 @@ function actionText(name: string, p: (i: number) => number | null, names: Effect
     case 'FixedHeal': return `Healing received fixed at ${a}`;
     case 'AttackRateHeal': return `Heals ${a}% of max HP on attack${b !== null && b < 100 ? ` (${b}% chance)` : ''}`;
     case 'AddBarrier': return a === 1 ? `Barrier: ${b}% of max HP` : a === 2 ? `Barrier: ${b}% of base attack` : `Barrier (${b ?? a})`;
-    case 'ModeChange': return 'Changes form';
+    case 'ModeChange': return names.form?.[a] ? `Changes form to 「${names.form[a]}」` : 'Changes form';
+    // both open a wave of the stage's map; the stage's Waves tab says which enemies come
+    case 'SummonSlave': case 'OpenEntryGroup': return 'Calls in reinforcements';
+    case 'SetCharacterSpecialAction': return specialText(a, names, depth);
     case 'TokenSummon': return `Summons ${names.token?.[a] ? `「${names.token[a]}」` : 'a token'}${tokenFx(a)}`;
     case 'TokenSummonTypeSummon': return `Summons ${b && b > 1 ? `${b} × ` : ''}${names.token?.[a] ? `「${names.token[a]}」` : 'a token'}${tokenFx(a)}`;
     case 'TokenOwner': return `Commands ${names.token?.[a] ? `「${names.token[a]}」` : ''} tokens`.replace(/\s+/g, ' ') + tokenFx(a);
@@ -446,7 +461,7 @@ function actionText(name: string, p: (i: number) => number | null, names: Effect
       const fx = nestedText(names.weatherFx?.[b ?? 0], names, depth) || names.weatherFx?.[b ?? 0]?.text;
       return `Weather: ${w ? w[1] : `#${a}`}${t ? lasting(t) : ''}${fx ? ` (${fx})` : ''}`;
     }
-    case 'SkillWaitTimeShortening': return `Skill wait -${sec(a)}`;
+    case 'SkillWaitTimeShortening': return a >= 999999 ? 'Skill ready at once' : `Skill wait -${sec(a)}`;
     case 'SkillWaitTimeExtension': return `Skill wait +${sec(a)}`;
     case 'ReSortieTimeShortening': return `Redeploy wait -${a}%`;
     case 'RapidFire': return `Attacks fire ${a} shots`;
@@ -502,6 +517,51 @@ function actionText(name: string, p: (i: number) => number | null, names: Effect
     case 'SkillTimeExtension': return `Skill duration +${sec(a)}`;
     default: return humanize(name) + (a ? ` (${a})` : '');
   }
+}
+
+/** One of a boss's own attacks: the windup its warning marker shows, who it hits, the damage, the area, and what rides
+ *  on the hits. */
+function specialText(id: number, names: EffectNames, depth: number): string | null {
+  const s = names.special?.[id];
+  if (!s) return null;
+  const [type, wait, rate, fixed, targets, hitType, shape, range, breadth, active, period, offset] = s.a;
+  if (type === 8) return 'Calls in reinforcements';
+  if (type === 9) return 'Revives its reinforcements';
+  if (type === 10) return null; // sets a counter for its other effects
+  const many = targets < 0 || targets >= 99;
+  const at = ({
+    1: 'its target', 2: "its target's position", 3: offset ? 'the area in front of it' : 'the area around it', 4: 'a fixed spot on the map',
+    5: many ? 'everyone in its range' : targets > 1 ? `up to ${targets} targets in its range` : targets === 1 ? 'one target in its range' : 'its range', 6: 'everyone on the map', 7: 'a line across the map',
+  } as Record<number, string>)[type];
+  if (!at) return null;
+  const splash = type === 6 || type === 7 ? null : splashText([shape, range, breadth, 0]);
+  const amount = fixed > 0 ? `${fixed} damage${hit(hitType)}` : rate > 0 ? `${rate}% of attack${hit(hitType)}` : '';
+  const parts = [
+    hitType === 4 && amount ? `heals ${amount.replace(' damage', '')}` : amount || 'no damage of its own',
+    active > 0 && period > 0 ? `every ${sec(period)} for ${sec(active)}` : '',
+    splash && range > 1 ? splash : '',
+    wait > 0 ? `${sec(wait)} windup` : '',
+  ].filter(Boolean).join(', ');
+  const rides = [
+    s.fx && s.talents ? nestedText({ talents: s.talents, fx: s.fx }, names, depth).replace(/, On attack/g, '') : '',
+    ...(s.fields ?? []).map((f) => names.dfield?.[f]).filter((f) => !!f).map((f) => fieldText(f!, names, depth)),
+  ].filter(Boolean).join('; ');
+  return `Special attack #${id} on ${at} (${parts})${rides ? `: ${rides}` : ''}`;
+}
+
+/** The options of a lottery, with their chances: GiveLottery [weight] starts an option, and talents without a weight
+ *  belong to the option before them. Options that do nothing are left out. */
+function lotteryOptions(def: NestedFx | undefined, names: EffectNames, depth: number): { chance: number; line: EffectLine }[] {
+  if (!def || depth > 2) return [];
+  const groups: { weight: number; at: number[] }[] = [];
+  def.fx.forEach((f, i) => {
+    const w = [...f[3], ...f[4]].find((c) => names.cond[c[0]] === 'GiveLottery')?.[1][0] ?? 0;
+    if (w > 0) groups.push({ weight: w, at: [i] });
+    else groups[groups.length - 1]?.at.push(i);
+  });
+  const total = groups.reduce((n, g) => n + g.weight, 0);
+  return groups.flatMap((g) => effectsOf(g.at.map((i) => def.talents[i]), g.at.map((i) => def.fx[i]), names, undefined, undefined, depth + 1)
+    .filter((l) => l.amount !== 0).map((line) => ({ chance: Math.round((g.weight / total) * 1000) / 10, line })));
 }
 
 /** 501..528: states set on the unit (510 skills sealed, 519 cannot be healed);
@@ -576,6 +636,23 @@ export function effectsOf(talents: TalentParams, fx: Fx[] | undefined, names: Ef
     const guest = !!giver && names.range[range] === 'Guest';
     if (giver) range = guest && ownHits ? Number(Object.entries(names.range).find(([, v]) => v === 'Owner')?.[0]) : giver[2];
     const p = (k: number) => talentValue(talents[i], k, 0, rate, addRate);
+    if (names.action[id] === 'AddTalentLottery') {
+      // the roll's timing and conditions say when; each option says what, and may add its own conditions
+      const own = [TIMING[names.timing[timing] ?? ''], ...[...trig, ...act].filter((c) => !SKIP_COND.has(names.cond[c[0]] ?? '')).map((c) => condText(c, names))].filter(Boolean);
+      const options: { chance: number; line: EffectLine; n: number }[] = [];
+      for (const o of lotteryOptions(names.lottery?.[p(0) ?? 0], names, depth)) {
+        // options that read the same (each calls its own wave) are one line with their chances added up
+        const same = options.find((x) => x.line.text === o.line.text && x.line.when === o.line.when && x.line.who === o.line.who);
+        if (same) { same.chance = Math.round((same.chance + o.chance) * 10) / 10; same.n += 1; } else options.push({ ...o, n: 1 });
+      }
+      for (const { chance, line, n } of options) {
+        const what = n > 1 && line.text === 'Calls in reinforcements' ? `${line.text} (one of ${n} waves)` : line.text;
+        const text = chance >= 99.8 ? what : `${chance}% chance: ${what}`;
+        const when = [...new Set([...own, ...(line.when?.split(', ') ?? [])])].join(', ');
+        if (!out.some((o) => o.text === text && o.when === (when || undefined))) out.push({ ...line, text, key: text.replace(NUM, 'N'), amount: chance, ...(when ? { when } : {}) });
+      }
+      return;
+    }
     const selfOnly = names.range[fx[i][2]] === 'Owner' && !ownHits;
     let text: string | null;
     if (id <= 500 && names.buff[id] === 'MissileFixed') {

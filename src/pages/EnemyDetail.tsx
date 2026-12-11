@@ -49,7 +49,7 @@ export default function EnemyDetail() {
     <>
       <Breadcrumbs items={[{ label: tx('Enemies', '敵'), href: '/enemies' }, { label: e.name }]} renderLink={renderLink} />
       <PageHeader
-        art={<img src={img.char(e.icon, 0)} alt="" width={96} height={96} />}
+        art={<img src={img.char(e.icon, 0, true)} alt="" width={96} height={96} />}
         title={e.name}
         subtitle={e.nick}
         id={<span className="hub-id">#{id}</span>}
