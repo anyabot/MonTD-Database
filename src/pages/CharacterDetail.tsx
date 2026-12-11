@@ -234,6 +234,7 @@ export default function CharacterDetail() {
             ...(c.released ? [{ label: tx('Released', '実装'), value: c.releasedVia ? `${c.released} · ${c.releasedVia}` : c.released }] : []),
             ...(c.cost != null ? [{ label: tx('Cost', 'コスト'), value: tx(`${c.cost} (card ${c.cardCost ?? 0} + class ${(c.cost ?? 0) - (c.cardCost ?? 0)})`, `${c.cost}（カード ${c.cardCost ?? 0} + クラス ${(c.cost ?? 0) - (c.cardCost ?? 0)}）`) }] : []),
             ...(cls ? [{ label: tx('Block', 'ブロック'), value: cls.block }] : []),
+            ...((c.hits?.attack ?? 0) > 1 ? [{ label: tx('Hits per attack', '攻撃回数'), value: c.hits!.attack }] : []),
             ...(c.subSkillSlots ? [{ label: tx('Sub skill slots', 'サブスキル枠'), value: c.subSkillSlots }] : []),
           ]}
         />

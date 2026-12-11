@@ -43,6 +43,8 @@ export interface EffectNames {
   dfield?: Record<string, { activeTime: number; damageDuration: number; damageRate: number; damageFixed: number; hitType: number; ability?: NestedFx }>;
   /** missile id -> the damage fields it leaves where it lands */
   missileField?: Record<string, number[]>;
+  /** token id -> its own effects (its battle card's tribe and class abilities) */
+  tokenFx?: Record<string, NestedFx>;
   token?: Record<string, string>;
   skillName?: Record<string, string>;
   /** the effects a weather brings (a ChangeWeather's 2nd value) */
@@ -106,8 +108,7 @@ const HIDDEN_ACTION = new Set([
   'PlayCharacterEffect', 'SetCharacterSpecialAction', 'ChangeAttackMotion', 'OpenEntryGroup', 'PlayAttack',
   'AddPlayAuraEffect', 'PlayAuraEffect', 'ResetExistenceTime', 'SummonSlave', 'None', 'AddTalent',
   // counters, scoring, motions and lotteries: internal wiring of other effects
-  'SpecialRange', 'PlusEnemyGeneralCounter', 'MinusEnemyGeneralCounter', 'PlusPrivateGeneralCounter',
-  'MinusPrivateGeneralCounter', 'ResetEnemyGeneralCounter', 'ResetPrivateGeneralCounter', 'ResetGeneralCounter',
+  'SpecialRange',
   'ChangeAttackMotionSkill', 'ChangeWaitMotionSkill', 'ChangeAttackMotionSkillIfAttacking', 'ChangeWaitMotionSkillIfWaiting',
   'ChangeMoveMotionSkillIfMoving', 'ExternalParam', 'ChangeEnemyScoreMultiplier', 'AddTalentLottery',
   'ResetAttackCount', 'ChangeBgm', 'PlayEffectByPosition', 'SummonPlayModeChange', 'TempDisablePenetrationAttackStart',
@@ -139,6 +140,8 @@ const RANGE: Record<string, string> = {
 /** Times in talent values and conditions tick 30 times a second (the game texts agree: 150 = 5 s, 1350 = 45 s). */
 const TICKS = 30;
 const LASTS_FOREVER = 9999999;
+/** " for 10s"; the game's "never ends" durations (999999 ticks and up) read " permanently". */
+const lasting = (t: number) => (t >= 999999 ? ' permanently' : ` for ${sec(t)}`);
 const sec = (ticks: number) => (ticks >= LASTS_FOREVER ? 'until cured' : `${Math.round((ticks / TICKS) * 10) / 10}s`);
 const x100 = (v: number) => `×${Math.round(v) / 100}`;
 const signed = (v: number) => `${v >= 0 ? '+' : ''}${v}`;
@@ -228,6 +231,13 @@ function condText(c: Cond, names: EffectNames): string {
       return named ? '' : `${not ? 'outside' : 'in'} certain quests`;
     }
     case 'Limit': return `up to ${n} times`;
+    // counters a unit keeps (Private), enemies share (Enemy) or the battle keeps: timers and tallies (ショタマター: +60 on
+    // deploy, -1 a second, buffs while >= 1, the last ten seconds slow down, at 0 the unit is stunned)
+    case 'PrivateGeneralCounter': case 'EnemyGeneralCounter': case 'GeneralCounter': {
+      const whose = name === 'PrivateGeneralCounter' ? 'own' : name === 'EnemyGeneralCounter' ? 'enemy' : 'battle';
+      const cmp = op && /[<>=]/.test(op) ? op : '=';
+      return `${whose} counter ${cmp} ${n}`;
+    }
     case 'TotalLimit': return `up to ${n} times in total`;
     case 'Tribe': return `${not ? 'not ' : ''}${list((t) => names.tribeEn?.[t] ?? names.tribe[t] ?? String(t))}`;
     case 'SortieTribe': return `while ${not ? 'no' : 'a'} ${list((t) => names.tribeEn?.[t] ?? names.tribe[t] ?? String(t))} is deployed`;
@@ -253,7 +263,7 @@ const IMPLIED_ATTACK = new Set(['DamageUp']);
 const IMPLIED_HIT = new Set(['DamageCut', 'Avoidance', 'FixedDamage', 'DamageReflection']);
 
 /** Conditions that only wire effects together (or name a quest, a character or an internal counter). */
-const SKIP_COND = new Set(['GiveTalent', 'GiveLottery', 'PrivateGeneralCounter', 'IsOwner', 'SpecialActionId',
+const SKIP_COND = new Set(['GiveTalent', 'GiveLottery', 'IsOwner', 'SpecialActionId',
   'SkillNo', 'EntryPoint', 'ExtraIndex', 'JobId', 'SortieChara', 'SortieOwnerToken', 'TrainingActiveCheck', 'AliasNumber',
   'GiveLotterySeriesParameter', 'TouchArea', 'QuestCategory', 'IsTutorial', 'IsScenarioPlay', 'IsNotCleared', 'Exclusive']);
 
@@ -265,7 +275,7 @@ const BASIS: Record<number, string> = {
 /** A flat buff's fourth value names whose stat it is: 10046 the target's (減少値分全味方の攻撃力を増加: allies gain what
  *  was taken), 10020 the caster's (減少量は基本攻撃力に依存: an enemy loses a share of the caster's base attack). */
 const BASIS_OWNER: Record<number, string> = { 10046: "the target's ", 10020: 'own ' };
-export interface BuffExtra { basis?: number; ticks?: number | null; ofTarget?: boolean; owner?: number }
+export interface BuffExtra { basis?: number; ticks?: number | null; ofTarget?: boolean; owner?: number; scale?: number[] }
 
 /** A damage field: its damage, and what standing in it does (the field's own abilities). */
 function fieldText(f: NonNullable<EffectNames['dfield']>[string], names: EffectNames, depth: number): string {
@@ -289,7 +299,19 @@ export function splashText(m: [number, number, number, number] | undefined): str
   }
 }
 
+/** A buff that grows to its value ([type, full at] in its third value): 100 over time on the field (ticks), 102 with
+ *  damage taken (累積2万ダメージで最大), 200 as HP drops (HPが減少する程). */
 function buffText(name: string, v: number, extra: BuffExtra = {}): string | null {
+  const text = buffTextCore(name, v, extra);
+  const [kind, full] = extra.scale ?? [];
+  if (!text || kind === undefined) return text;
+  if (kind === 100) return `${text} (grows over time; full after ${sec(full ?? 0)})`;
+  if (kind === 102) return `${text} (grows with damage taken; full at ${(full ?? 0).toLocaleString('en')} damage)`;
+  if (kind === 200) return `${text} (grows as HP drops)`;
+  return text;
+}
+
+function buffTextCore(name: string, v: number, extra: BuffExtra = {}): string | null {
   if (HIDDEN_BUFF.test(name)) return null;
   for (const [re, f] of SPECIAL_BUFF) {
     const sm = re.exec(name);
@@ -306,11 +328,11 @@ function buffText(name: string, v: number, extra: BuffExtra = {}): string | null
   }
   const stat = STAT[m[1]] ?? humanize(m[1]);
   const sign = m[3] === 'Minus' ? '-' : '+';
-  if (m[2] === 'Rate') return `${stat} ${sign}${v}%`;
+  if (m[2] === 'Rate') return `${stat} ${sign}${v}%${extra.ticks && extra.ticks > 0 ? lasting(extra.ticks) : ''}`;
   if (m[2] === 'Actual') {
     const b = extra.basis !== undefined ? BASIS[extra.basis] : undefined;
     const whose = extra.ofTarget ? "the target's " : BASIS_OWNER[extra.owner ?? 0] ?? '';
-    const time = extra.ticks && extra.ticks > 0 ? ` for ${sec(extra.ticks)}` : '';
+    const time = extra.ticks && extra.ticks > 0 ? lasting(extra.ticks) : '';
     if (b === 'same') return `${stat} ${sign}${v}%${whose ? ` of ${whose}${stat.toLowerCase()}` : ''}${time}`;
     const of = b === 'base' ? `base ${stat.toLowerCase()}` : b;
     return of ? `${stat} ${sign}${v}% of ${whose}${of}${time}` : `${stat} ${sign}${v}${time}`;
@@ -359,6 +381,11 @@ function nestedText(def: NestedFx | undefined, names: EffectNames, depth: number
 }
 
 function actionText(name: string, p: (i: number) => number | null, names: EffectNames, depth: number, rangeName = ''): string | null {
+  // a token's own effects (its battle card's tribe and class abilities), once: not inside another token's
+  const tokenFx = (id: number) => {
+    const inner = depth < 1 ? nestedText(names.tokenFx?.[id], names, depth) : '';
+    return inner ? ` (the token: ${inner})` : '';
+  };
   if (HIDDEN_ACTION.has(name)) return null;
   const a = p(0) ?? 0;
   const b = p(1);
@@ -399,9 +426,9 @@ function actionText(name: string, p: (i: number) => number | null, names: Effect
     case 'AttackRateHeal': return `Heals ${a}% of max HP on attack${b !== null && b < 100 ? ` (${b}% chance)` : ''}`;
     case 'AddBarrier': return a === 1 ? `Barrier: ${b}% of max HP` : a === 2 ? `Barrier: ${b}% of base attack` : `Barrier (${b ?? a})`;
     case 'ModeChange': return 'Changes form';
-    case 'TokenSummon': return `Summons ${names.token?.[a] ? `「${names.token[a]}」` : 'a token'}`;
-    case 'TokenSummonTypeSummon': return `Summons ${b && b > 1 ? `${b} × ` : ''}${names.token?.[a] ? `「${names.token[a]}」` : 'a token'}`;
-    case 'TokenOwner': return `Commands ${names.token?.[a] ? `「${names.token[a]}」` : ''} tokens`.replace(/\s+/g, ' ');
+    case 'TokenSummon': return `Summons ${names.token?.[a] ? `「${names.token[a]}」` : 'a token'}${tokenFx(a)}`;
+    case 'TokenSummonTypeSummon': return `Summons ${b && b > 1 ? `${b} × ` : ''}${names.token?.[a] ? `「${names.token[a]}」` : 'a token'}${tokenFx(a)}`;
+    case 'TokenOwner': return `Commands ${names.token?.[a] ? `「${names.token[a]}」` : ''} tokens`.replace(/\s+/g, ' ') + tokenFx(a);
     case 'TokenStockIncrease': return `Token stock ${signed(a)}`;
     case 'ReSortie': return 'Can redeploy';
     case 'PenetrationAttack': return 'Also hits ground enemies near the target';
@@ -419,7 +446,7 @@ function actionText(name: string, p: (i: number) => number | null, names: Effect
       const w = names.weather?.[a];
       const t = p(2);
       const fx = nestedText(names.weatherFx?.[b ?? 0], names, depth) || names.weatherFx?.[b ?? 0]?.text;
-      return `Weather: ${w ? w[1] : `#${a}`}${t ? ` for ${sec(t)}` : ''}${fx ? ` (${fx})` : ''}`;
+      return `Weather: ${w ? w[1] : `#${a}`}${t ? lasting(t) : ''}${fx ? ` (${fx})` : ''}`;
     }
     case 'SkillWaitTimeShortening': return `Skill wait -${sec(a)}`;
     case 'SkillWaitTimeExtension': return `Skill wait +${sec(a)}`;
@@ -433,6 +460,13 @@ function actionText(name: string, p: (i: number) => number | null, names: Effect
       return `Indomitable: at 0 HP recovers over ${sec(a)} instead of dying${times}`;
     }
     case 'Immortal': return 'HP does not drop below 1';
+    case 'PlusPrivateGeneralCounter': return `Own counter +${a}`;
+    case 'MinusPrivateGeneralCounter': return `Own counter -${a}`;
+    case 'ResetPrivateGeneralCounter': return 'Own counter reset';
+    case 'PlusEnemyGeneralCounter': return `Enemy counter +${a}`;
+    case 'MinusEnemyGeneralCounter': return `Enemy counter -${a}`;
+    case 'ResetEnemyGeneralCounter': return 'Enemy counter reset';
+    case 'ResetGeneralCounter': return 'Battle counter reset';
     // ChangeHP [HP %]: sets HP to that share (0 = defeated); the trigger says when ("HP <= 10%", not on bosses)
     case 'ChangeHP': return a === 0 ? 'Defeated instantly' : `HP set to ${a}%`;
     case 'Revival': return `Revives ${b && b > 1 ? `${b} times` : 'once'} at ${a}% HP`;
@@ -556,7 +590,7 @@ export function effectsOf(talents: TalentParams, fx: Fx[] | undefined, names: Ef
     } else if (id <= 500) {
       const basis = talents[i]?.[0]?.[2];
       text = names.buff[id] ? buffText(names.buff[id], p(0) ?? 0, {
-        basis: basis?.length === 1 ? basis[0] : undefined, ticks: p(1), ofTarget: guest, owner: talents[i]?.[0]?.[3]?.[0],
+        basis: basis?.length === 1 ? basis[0] : undefined, scale: basis?.length === 2 ? basis : undefined, ticks: p(1), ofTarget: guest, owner: talents[i]?.[0]?.[3]?.[0],
       }) : null;
     }
     else text = statusText(id, p(0) ?? 0) ?? (names.action[id] ? actionText(names.action[id], p, names, depth, names.range[range]) : null);
@@ -576,14 +610,29 @@ export function effectsOf(talents: TalentParams, fx: Fx[] | undefined, names: Ef
       if (g && groups.has(g)) conds[groups.get(g)!] += ` or ${text}`;
       else { if (g) groups.set(g, conds.length); conds.push(text); }
     }
+    for (let k = 0; k < conds.length; k++) {
+      const m = /^(\w+ counter) >= (\d+)$/.exec(conds[k]);
+      const j = m ? conds.indexOf(`${m[1]} <= ${m[2]}`) : -1;
+      if (m && j >= 0) { conds[k] = `${m[1]} = ${m[2]}`; conds.splice(j, 1); }
+    }
     const timingName = names.timing[timing] ?? '';
     // a damage modifier works on attacks / on being hit by nature: saying so is not a condition
     const implied = (timingName === 'Attack' && IMPLIED_ATTACK.has(names.action[id] ?? ''))
       || (timingName === 'Block' && IMPLIED_HIT.has(names.action[id] ?? ''));
     const t = implied ? '' : ownHits && timingName === 'Block' ? 'On attack' : TIMING[timingName] ?? humanize(timingName);
-    const when = [...new Set([t, ...conds].filter(Boolean))].join(', ');
+    let when = [...new Set([t, ...conds].filter(Boolean))].join(', ');
     // tile changes act on tiles, not on the units the range would name
-    const who = /^ExchangePointAttr/.test(names.action[id] ?? '') ? undefined : RANGE[names.range[range] ?? ''];
+    let who = /^ExchangePointAttr/.test(names.action[id] ?? '') ? undefined : RANGE[names.range[range] ?? ''];
+    // a talent handed to every matching ally that only counts for one character (紅の大太刀: each Yokai deployed gives
+    // ココノハ +12% attack): that character gets it once per holder
+    const only = giver && ownHits && !guest ? act.find((c) => names.cond[c[0]] === 'CharaId') : undefined;
+    if (only && giver && names.range[giver[2]] !== 'Owner') {
+      const per = giver[4].map((c) => condText(c, names)).filter(Boolean);
+      const among = (RANGE[names.range[giver[2]] ?? ''] ?? 'allies').toLowerCase();
+      const rest = when.split(', ').filter((x) => x && !per.includes(x));
+      when = [`for each ${per.length ? `${per.join(', ')} among ` : ''}${among}`, ...rest].join(', ');
+      who = condText(only, names).replace(/ only$/, '');
+    }
     const first = text.match(NUM)?.[0];
     // the same line twice (one talent per class rank or per counter step) shows once; a repeated tile change is
     // one more tile each time (機能発動: three 1-tile talents per element)

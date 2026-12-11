@@ -41,6 +41,8 @@ export interface Character {
   released?: string;
   releasedVia?: string;
   battle?: string;
+  /** hits per attack by battle animation (attack, skill_attack, skill_attack_2, sp_attackN): its ATTACK_HIT events */
+  hits?: Record<string, number>;
   poses?: string[];
   voices?: string[];
   /** Master data (unit card); absent when no card points at this ID. */

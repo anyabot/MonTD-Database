@@ -92,6 +92,7 @@ const LINE: Rule[] = [
   r(String.raw`Damage field: (?:${N} damage|${N}% of attack) \((physical|magic|piercing)\) every ${N}s for ${N}s`, (_, d, p, h, e, t) =>
     `ダメージフィールド: ${d ? `${d}ダメージ` : `攻撃力の${p}%`}${hit(h)}を${sec(e)}ごと、${sec(t)}`),
   r('Defeated instantly', () => '即死'),
+  r(String.raw`(Own|Enemy|Battle) counter ([+-]${N}| reset)`, (_, w, v) => `${({ Own: '自身の', Enemy: '敵共通の', Battle: 'バトルの' } as Record<string, string>)[w]}カウンター${v === ' reset' ? 'をリセット' : v}`),
   r(String.raw`HP set to ${N}%`, (_, v) => `HPを${v}%にする`),
   r(String.raw`Heal ${N}(?:% of (HP|max HP|own max HP|attack|own attack))?`, (_, v, of) => (of ? `${BASIS[of]}の${v}%回復` : `${v}回復`)),
   r(String.raw`Heals ${N}% of max HP on attack(?: \(${N}% chance\))?`, (_, v, c) => `攻撃時に最大HPの${v}%回復${c ? `（確率${c}%）` : ''}`),
@@ -186,6 +187,16 @@ function item(s: string): string {
 
 function effect(s: string): string | null {
   // count conditions merged into one line add up: "Attack +3% for each that holds (up to +18%)"
+  const tok = /^(.+?) \(the token: (.+)\)$/.exec(s);
+  if (tok) { const e = effect(tok[1]); return e ? `${e}（トークン：${list(tok[2])}）` : null; }
+  const forever = /^(.+) permanently$/.exec(s);
+  if (forever) { const e = effect(forever[1]); return e ? `${e}（永続）` : null; }
+  const grow = /^(.+) \(grows (over time; full after ([\d.]+)s|with damage taken; full at ([\d,]+) damage|as HP drops)\)$/.exec(s);
+  if (grow) {
+    const e = effect(grow[1]);
+    const how = grow[3] ? `時間経過で上昇、${grow[3]}秒で最大` : grow[4] ? `被ダメージ累積で上昇、${grow[4]}ダメージで最大` : 'HPが減るほど上昇';
+    return e ? `${e}（${how}）` : null;
+  }
   const land = /^Landing leaves a damage field(.+)$/.exec(s);
   if (land) { const e = effect(`Damage field${land[1]}`); return e ? `着弾地点に${e}` : null; }
   const each = /^(.+) for each that holds \(up to (.+)\)$/.exec(s);
@@ -208,6 +219,9 @@ function effect(s: string): string | null {
 // ---- conditions
 
 const CLAUSE: Rule[] = [
+  r(String.raw`(own|enemy|battle) counter (>=|<=|>|<|=) ${N}`, (_, w, op, n) => `${({ own: '自身の', enemy: '敵共通の', battle: 'バトルの' } as Record<string, string>)[w]}カウンター${op === '=' ? 'が' : ''}${n}${({ '>=': '以上', '<=': '以下', '>': '超', '<': '未満', '=': '' } as Record<string, string>)[op]}`),
+  r('for each (.+?) among (.+)', (_, x, y) => `${WHO[y.charAt(0).toUpperCase() + y.slice(1)] ?? y}の${clause(x)}1体ごと`),
+  r('for each (.+)', (_, y) => `${WHO[y.charAt(0).toUpperCase() + y.slice(1)] ?? y}1体ごと`),
   r('when awakened', () => '覚醒時'), r('when not awakened', () => '未覚醒時'), r('when not / awakened', () => '覚醒・未覚醒時'),
   r('while not / blocking', () => 'ブロック中・非ブロック時'), r('while / not blocking', () => 'ブロック中・非ブロック時'),
   r('physical / magic attacks', () => '物理・魔法攻撃'), r('magic / physical attacks', () => '魔法・物理攻撃'),

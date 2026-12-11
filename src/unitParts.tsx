@@ -5,7 +5,7 @@ import { LevelControl, Panel, StatRows } from '@altterisk/game-hub';
 import { Link } from 'react-router-dom';
 import { img, jobIcon, rarityName, useEffectNames, useGachas, useSources, useStages, useWallets, type Character, type Names, type UniqueLevel } from './data';
 import { WalletIcon, walletOf } from './rewards';
-import { effectsOf, splashText, type EffectLine } from './effects';
+import { effectsOf, splashText, type EffectLine, type EffectNames } from './effects';
 import { tx } from './i18n';
 import { fxText, fxWhen, fxWho } from './effectsJa';
 import { fillText, skillTimes, unitStat, type AbilityDef, type SkillDef, type StatKey, type Talents, type TextPart } from './talentText';
@@ -58,7 +58,7 @@ export function TalentText({ parts }: { parts: TextPart[] }) {
   );
 }
 
-export function SkillCard({ id, skill, slot, note, talents }: { id: number; skill: SkillDef; slot: string; note?: ReactNode; talents: Talents }) {
+export function SkillCard({ id, skill, slot, note, talents, hits }: { id: number; skill: SkillDef; slot: string; note?: ReactNode; talents: Talents; hits?: number }) {
   const [level, setLevel] = useState(skill.maxLevel);
   const t = skillTimes(skill, level);
   const oc = skill.oc ? talents.skills[skill.oc] : undefined;
@@ -79,6 +79,7 @@ export function SkillCard({ id, skill, slot, note, talents }: { id: number; skil
         {t.cool > 0 && <div><dt>{tx('Cool time', 'クールタイム')}</dt><dd>{sec(t.cool)}</dd></div>}
         {t.duration > 0 && <div><dt>{tx('Duration', '効果時間')}</dt><dd>{sec(t.duration)}</dd></div>}
         {t.cost > 0 && <div><dt>{tx('Cost', 'コスト')}</dt><dd>{t.cost}</dd></div>}
+        {hits && hits > 1 ? <div><dt>{tx('Hits per attack', '攻撃回数')}</dt><dd>{hits}</dd></div> : null}
       </dl>
       <p className="montd-skill__text"><TalentText parts={fillText(skill.text, skill.talents, level, skill)} /></p>
       {fxNames && <EffectList items={effectsOf(skill.talents, skill.fx, fxNames, level, skill)} />}
@@ -117,14 +118,30 @@ function followUps(id: number, talents: Talents): [number, SkillDef][] {
   return out;
 }
 
+/** The battle animation a skill attacks with, and so its hits: ChangeAttackMotion N and PlayAttack [N, 1, ..] play
+ *  sp_attackN; otherwise the skill attack (skill_attack_2 for the second EX skill when the sprite has one). */
+function skillHits(c: Character, skill: SkillDef, second: boolean, names: EffectNames | undefined): number | undefined {
+  if (!c.hits || !names) return undefined;
+  let anim = second && c.hits.skill_attack_2 ? 'skill_attack_2' : 'skill_attack';
+  (skill.fx ?? []).forEach((f, i) => {
+    const name = names.action[f[0]];
+    const p = skill.talents[i]?.map((x) => x?.[0]?.[0]) ?? [];
+    if (name === 'ChangeAttackMotion' && p[0]) anim = `sp_attack${p[0]}`;
+    if (name === 'PlayAttack' && p[0] && p[1] === 1) anim = `sp_attack${p[0]}`;
+  });
+  return c.hits[anim];
+}
+
 /** EX skill I, EX skill II (unlocked through 修行 events) and their OC skills. */
 export function SkillPanel({ c, talents, bare }: { c: Character; talents: Talents; bare?: boolean }) {
+  const fxNames = useEffects();
   const list = (c.skills ?? []).filter((s) => talents.skills[s.id]);
   if (!list.length) return null;
   const body = (
     <div className="montd-skills">
       {list.map((s) => (
         <SkillCard key={s.id} id={s.id} skill={talents.skills[s.id]} talents={talents}
+          hits={skillHits(c, talents.skills[s.id], s.slot === 'EX II', fxNames ?? undefined)}
           slot={s.slot.startsWith('EX ') ? `EXスキル ${s.slot.slice(3)}` : s.slot}
           note={s.slot === 'EX II' ? (
             <>{tx('Unlocked with its key item from 修行 (training) events: ', '修行イベントの鍵アイテムで解放: ')}<Link to={`/get/item/item.exskill_key.${c.card}-2`}>{tx('where to get it', '入手方法')}</Link>{tx('.', '')}</>
