@@ -204,6 +204,8 @@ function condText(c: Cond, names: EffectNames): string {
     case 'Limit': return `up to ${n} times`;
     case 'TotalLimit': return `up to ${n} times in total`;
     case 'Tribe': return `${not ? 'not ' : ''}${list((t) => names.tribeEn?.[t] ?? names.tribe[t] ?? String(t))}`;
+    case 'SortieTribe': return `while ${not ? 'no' : 'a'} ${list((t) => names.tribeEn?.[t] ?? names.tribe[t] ?? String(t))} is deployed`;
+    case 'SortieJobSystem': return `while ${not ? 'no' : 'a'} ${list((t) => names.jobSystemEn?.[t] ?? names.jobSystem[t] ?? String(t))} class unit is deployed`;
     case 'Attribute': return `${not ? 'not ' : ''}${list((t) => elementName(names, t))} element`;
     case 'SummonPointAttr': return `${not ? 'not ' : ''}on ${list((t) => elementName(names, t))} tiles`;
     case 'TraitTag': return `${not ? 'not ' : ''}${list((t) => names.traitEn?.[t] ?? names.trait[t] ?? String(t))}`;
