@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { EmptyState, FilterChip, FilterPanel, FilterRow, ListToolbar, LoadState, SearchBox } from '@altterisk/game-hub';
-import { useNames, useSubSkills, useTalents } from '../data';
+import { img, useNames, useSubSkills, useTalents } from '../data';
 import { EffectList, TalentText, useEffects } from '../unitParts';
 import { effectsOf } from '../effects';
 import { fillText } from '../talentText';
@@ -79,7 +79,7 @@ export default function SubSkills() {
         <FilterRow label="Rarity">
           {ORDER.map((r) => (
             <FilterChip key={r} active={rarity === r} onClick={() => set('rarity', rarity === r ? null : r)}
-              count={all.filter((s) => s.rarity === r).length}>{names?.subRarity[r] ?? r}</FilterChip>
+              count={all.filter((s) => s.rarity === r).length}><img className="montd-chip-icon" src={img.rarity(r)} alt="" />{names?.subRarity[r] ?? r}</FilterChip>
           ))}
         </FilterRow>
       </FilterPanel>
@@ -106,7 +106,7 @@ export default function SubSkills() {
                   <tr key={s.id} className={`montd-subrow montd-subrow--${CATEGORY[s.category]?.key ?? 'none'}`}>
                     <td data-label="Name" className="montd-cell-name">{a?.name ?? s.id} <span className="hub-id">#{s.id}</span></td>
                     <td data-label="Category"><CategoryBadge category={s.category} ultimate={!!s.ultimate} /></td>
-                    <td data-label="Rarity">{names?.subRarity[s.rarity] ?? s.rarity}</td>
+                    <td data-label="Rarity"><span className="montd-inline-icon"><img src={img.rarity(s.rarity)} alt="" />{names?.subRarity[s.rarity] ?? s.rarity}</span></td>
                     <td data-label="Effect" className="montd-cell-wide">{a && <TalentText parts={fillText(a.text, a.talents)} />}{a && fxNames && <EffectList items={effectsOf(a.talents, a.fx, fxNames)} />}</td>
                     <td data-label="Made from">{s.recipe?.map(nameOf).join(' + ') ?? '—'}</td>
                     <td data-label="Where to get"><Link to={`/get/attachable/${s.id}`}>Sources</Link></td>

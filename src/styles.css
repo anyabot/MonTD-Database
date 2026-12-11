@@ -47,6 +47,8 @@
 
 /* icons beside a label (element, class, weapon, enemy, wallet) */
 .montd-chip-icon { width: 20px; height: 20px; object-fit: contain; vertical-align: middle; margin-right: 4px; }
+.montd-rarity-badge { display: inline-flex; align-items: center; gap: 3px; }
+.montd-rarity-badge img { width: 14px; height: 14px; object-fit: contain; flex: none; }
 .montd-inline-icon { display: inline-flex; align-items: center; gap: 8px; }
 .montd-inline-icon img { width: 24px; height: 24px; object-fit: contain; border-radius: var(--hub-radius-sm); flex: none; }
 .montd-icon-art { object-fit: contain; padding: 8px; }

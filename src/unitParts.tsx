@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import { LevelControl, Panel, StatRows } from '@altterisk/game-hub';
 import { Link } from 'react-router-dom';
-import { img, jobIcon, useEffectNames, useGachas, useSources, useStages, useWallets, type Character, type Names, type UniqueLevel } from './data';
+import { img, jobIcon, rarityName, useEffectNames, useGachas, useSources, useStages, useWallets, type Character, type Names, type UniqueLevel } from './data';
 import { WalletIcon, walletOf } from './rewards';
 import { effectsOf, type EffectLine } from './effects';
 import { fillText, skillTimes, unitStat, type AbilityDef, type SkillDef, type StatKey, type Talents, type TextPart } from './talentText';
@@ -13,6 +13,11 @@ const fmt = (n: number) => n.toLocaleString();
 const sec = (n: number) => `${Math.round(n * 10) / 10}s`;
 
 /** Decoded effects: what each talent does, when, and to whom. */
+/** A rarity as the game shows it: its logo and name (Legend, Epic, Rare, Common). */
+export function RarityBadge({ code, names }: { code: string; names: Pick<Names, 'rarity' | 'subRarity'> | undefined }) {
+  return <span className="hub-badge montd-rarity-badge"><img src={img.rarity(code)} alt="" />{rarityName(code, names)}</span>;
+}
+
 export function EffectList({ items }: { items: EffectLine[] }) {
   if (!items.length) return null;
   return (

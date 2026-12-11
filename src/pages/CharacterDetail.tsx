@@ -87,7 +87,7 @@ export default function CharacterDetail() {
         id={<span className="hub-id">#{c.id}</span>}
         meta={(
           <MetaChips>
-            {c.rarity && <MetaChip label="Rarity" value={rarityName(c.rarity, names)} href={`/characters?rarity=${c.rarity}`} renderLink={renderLink} />}
+            {c.rarity && <MetaChip label="Rarity" value={rarityName(c.rarity, names)} icon={<img className="montd-chip-icon" src={img.rarity(c.rarity)} alt="" />} href={`/characters?rarity=${c.rarity}`} renderLink={renderLink} />}
             {element && c.element != null && (
               <MetaChip label="Element" value={names?.elementEn[c.element] ?? element} icon={<img className="montd-chip-icon" src={img.type(c.element)} alt="" />}
                 href={`/characters?element=${c.element}`} renderLink={renderLink} />

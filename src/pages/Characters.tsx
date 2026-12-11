@@ -12,6 +12,7 @@ import {
 import { useTalents } from '../data';
 import { useBuffRows } from '../buffRows';
 import { CHAR_QUERY_EXAMPLES, CHAR_QUERY_ROWS, compileCharQuery } from '../charQuery';
+import { RarityBadge } from '../unitParts';
 
 const renderLink = routerLinks(Link, 'to');
 /** The list the character page's previous / next links walk. */
@@ -154,13 +155,16 @@ export default function Characters() {
   const moreActive = main.length + sub.length + series.length + has.length;
   const active = rarity.length + element.length + moreActive;
   const count = (test: (c: Character) => boolean) => all.filter(test).length;
+  // a "has" badge or filter only where some of the listed characters lack it (every character has a battle sprite)
+  const pool = all.filter((c) => show === 'all' || (show === 'outfits') === !!c.outfit);
+  const hasRows = HAS.filter(([key, , t]) => has.includes(key) || !pool.every(t));
 
   return (
     <>
       <h1 className="montd-page-title">Characters</h1>
       <FilterPanel open={open} onToggle={() => setOpen(!open)} activeCount={active} phoneOnly
         more={{
-          summary: 'Class, Subclass, Series, Has',
+          summary: `Class, Subclass, Series${hasRows.length ? ', Has' : ''}`,
           active: moreActive,
           content: (
             <>
@@ -182,19 +186,21 @@ export default function Characters() {
                     count={count((c) => seriesOf(c.id) === s)}>{s}</FilterChip>
                 ))}
               </FilterRow>
-              <FilterRow label="Has">
-                {HAS.map(([key, label, test]) => (
-                  <FilterChip key={key} active={has.includes(key)} onClick={() => toggle('has', has, key)}
-                    count={count(test)}>{label}</FilterChip>
-                ))}
-              </FilterRow>
+              {hasRows.length > 0 && (
+                <FilterRow label="Has">
+                  {hasRows.map(([key, label, test]) => (
+                    <FilterChip key={key} active={has.includes(key)} onClick={() => toggle('has', has, key)}
+                      count={pool.filter(test).length}>{label}</FilterChip>
+                  ))}
+                </FilterRow>
+              )}
             </>
           ),
         }}>
         <FilterRow label="Rarity">
           {[...RARITIES].reverse().map((r) => (
             <FilterChip key={r} active={rarity.includes(r)} onClick={() => toggle('rarity', rarity, r)}
-              count={count((c) => c.rarity === r)}>{rarityName(r, names)}</FilterChip>
+              count={count((c) => c.rarity === r)}><img className="montd-chip-icon" src={img.rarity(r)} alt="" />{rarityName(r, names)}</FilterChip>
           ))}
         </FilterRow>
         <FilterRow label="Element">
@@ -240,10 +246,10 @@ export default function Characters() {
             meta={c.class != null ? <ClassMeta job={c.class} names={names} /> : undefined}
             tier={c.rarity ? RARITY_TIER[c.rarity] : undefined}
             start={c.element != null ? <img className="montd-tile-icon" src={img.type(c.element)} alt={names?.elementEn[c.element] ?? ''} /> : undefined}
-            badges={(c.rarity || HAS.some(([, , t]) => t(c))) ? (
+            badges={(c.rarity || hasRows.some(([, , t]) => t(c))) ? (
               <>
-                {c.rarity && <span className="hub-badge">{rarityName(c.rarity, names)}</span>}
-                {HAS.filter(([, , t]) => t(c)).map(([k, l]) => <span key={k} className="hub-badge hub-badge--accent">{l}</span>)}
+                {c.rarity && <RarityBadge code={c.rarity} names={names} />}
+                {hasRows.filter(([, , t]) => t(c)).map(([k, l]) => <span key={k} className="hub-badge hub-badge--accent">{l}</span>)}
               </>
             ) : undefined}
             flag={now !== null && releasedWithin(c.released, now) ? NEW_FLAG : undefined} />

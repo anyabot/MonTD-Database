@@ -217,6 +217,8 @@ export const img = {
   job: (id: number) => artUrl(`/img/job/${id}.webp`),
   weaponType: (id: number) => artUrl(`/img/weapontype/${id}.webp`),
   charm: (id: number) => artUrl(`/img/charm/${id}.webp`),
+  /** the game's rarity logo by idName: SSR (L), SR (E), HR (R), R (C); SSR1..C1 for items */
+  rarity: (code: string) => artUrl(`/img/rarity/${code.toLowerCase()}.webp`),
   ground: (id: number) => artUrl(`/img/ground/${id}.webp`),
   type: (id: number) => artUrl(`/img/type/${id}.webp`),
   gallery: (id: number) => artUrl(`/img/gallery/${id}.webp`),

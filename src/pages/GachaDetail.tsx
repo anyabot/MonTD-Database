@@ -126,7 +126,7 @@ export default function GachaDetail() {
       <Panel title="Line-up" note={`${g.units?.length ?? 0} characters · rates are set by the server and are not in the game files`}>
         {byRarity.map(([r, list]) => (
           <section key={r} className="montd-lineup">
-            <h3 className="montd-lineup__head">{rarityName(r, names) || 'Other'} <span className="montd-muted">{list.length}</span></h3>
+            <h3 className="montd-lineup__head">{r && <img className="montd-chip-icon" src={img.rarity(r)} alt="" />}{rarityName(r, names) || 'Other'} <span className="montd-muted">{list.length}</span></h3>
             <UnitGrid density="icon">{list.map((c) => tile(c))}</UnitGrid>
           </section>
         ))}
