@@ -31,7 +31,7 @@ export const CATEGORY_LABEL: Record<BuffCategory, string> = {
 const OFFENSE = /^(Attack|Damage dealt|Critical|Range|Targets|Attack speed|Attack count|Hits N|N% chance of up to|Damage over time|Damage equal|Damage:|N damage|Ignores|Rapid fire|Same-element)/;
 const DEFENSE = /^(Max HP|Defense|Magic defense|Damage taken|Evade|Heal|Heals|HP regeneration|Regenerate|Barrier|Revives|Invincible|Indomitable|Reflect|Drain|Takes N%|Block)/;
 const COST = /^(Deploy cost|Cost|Skill wait|Redeploy|ACT gauge|Retreat refund|Token stock|Does not count)/;
-const STATUS = /^(Immune to|Covert|Draws enemy|Inflict)/;
+const STATUS = /^(Immune to|Covert|Draws enemy|Stops enemies|Cannot be healed|Cannot receive buffs|Skills sealed|(Stun|Poison|Burn|Freeze|Petrif\w*|Darkness|Launch|Flinch|Scratch|Spider web|Blow[- ]away|Knock[- ]back|Cannot move|Held by tentacles|Tentacle|Curse)\b)/i;
 
 export function categoryOf(key: string, who?: string): BuffCategory {
   if (who && /enem|Target|Boss/i.test(who) && !/^(Heal|Heals)/.test(key)) return 'debuff';

@@ -40,8 +40,7 @@ export default function Buffs() {
   const toggle = (key: string, list: string[], v: string) =>
     set({ [key]: (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]).join(',') || null });
 
-  const filtered = useMemo(() => (rows ?? []).filter((r) => r.amount !== null
-    && (!sources.length || sources.includes(r.src))
+  const filtered = useMemo(() => (rows ?? []).filter((r) => (!sources.length || sources.includes(r.src))
     && (!reaches.length || REACH.some(([k, , t]) => reaches.includes(k) && t(r)))), [rows, sources.join(), reaches.join()]);
   const unitsIn = (list: BuffRow[]) => new Set(list.map((r) => r.u)).size;
   const byCat = useMemo(() => {
@@ -61,7 +60,10 @@ export default function Buffs() {
     return SOURCES.map((src) => {
       const seen = new Set<string>();
       const ranked = list.filter((r) => r.src === src)
-        .sort((a, b) => (lower ? (a.amount! - b.amount!) : (b.amount! - a.amount!)))
+        // effects without a number (immunities, Covert) keep their order after the numbered ones
+        .sort((a, b) => (a.amount === null || b.amount === null
+          ? Number(a.amount === null) - Number(b.amount === null)
+          : lower ? a.amount - b.amount : b.amount - a.amount))
         // one row per character and receiver: her narrower buff is not hidden by a stronger one for others
         .filter((r) => !seen.has(`${r.u}|${r.who ?? ''}`) && !!seen.add(`${r.u}|${r.who ?? ''}`));
       return { src, ranked };
