@@ -1,10 +1,11 @@
-import { useMemo } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useCallback, useMemo, type CSSProperties } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
-  Breadcrumbs, EmptyState, LoadState, MetaChip, MetaChips, PageHeader, ReadingSizeControl, StoryLines, routerLinks, useReadingSize,
+  Breadcrumbs, EmptyState, LoadState, MetaChip, MetaChips, PageHeader, ReadingSizeControl, StoryLines, TabPanel, UrlTabs, routerLinks, useReadingSize,
   type StoryLineView,
 } from '@altterisk/game-hub';
-import { img, storyBg, storyGroupKey, useCharacters, useStages, useStory, useStoryIndex, type StoryLine } from '../data';
+import { img, storyBg, storyGroupKey, useCharacters, useStages, useStory, useStoryArt, useStoryIndex, type StoryLine } from '../data';
+import { StoryScene } from '../storyScene';
 import { NOT_FOUND_META } from '../meta';
 import { usePageMeta } from '../usePageMeta';
 import { cardCharacters, episodeTitle, groupTitle } from './Story';
@@ -15,13 +16,19 @@ const SECTION: Record<string, [label: string, tab: string]> = {
   main: [tx('Main story', 'メインストーリー'), ''], event: [tx('Events', 'イベント'), '?tab=event'], unit: [tx('Characters', 'キャラクター'), '?tab=unit'], other: [tx('Other', 'その他'), '?tab=other'],
 };
 
-/** One story as text: background changes as scene breaks, speakers linked to their character when the name is one card's. */
+/** One story, played as the game shows it (background, characters on stage, text box) or read as text: background
+ *  changes as scene breaks, speakers linked to their character when the name is one card's. */
 export default function StoryDetail() {
   const { id } = useParams();
   const { data: index, loading, error } = useStoryIndex();
   const { data: lines, loading: linesLoading, error: linesError } = useStory(id);
   const { data: chars } = useCharacters();
   const { data: stages } = useStages();
+  const { data: art } = useStoryArt();
+  const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const view = params.get('tab') === 'text' ? 'text' : 'scene';
+  const setView = (t: string) => setParams(t === 'scene' ? {} : { tab: t }, { replace: true });
   const [size] = useReadingSize();
   const e = index?.find((x) => x.id === id);
   const cards = useMemo(() => cardCharacters(chars), [chars]);
@@ -52,7 +59,13 @@ export default function StoryDetail() {
     };
   }, [chars, cards, e]);
 
+  const linkName = useCallback((name: string) => {
+    const c = speaker(name);
+    return c ? <Link to={`/characters/${c.id}`}>{name}</Link> : name;
+  }, [speaker]);
+
   const views = useMemo(() => (lines ?? []).map((l: StoryLine): StoryLineView[] => {
+    if (l[0] === 'ch' || (l[0] === 'bg' && !l[1])) return [];
     if (l[0] === 'bg') return [{ kind: 'place', text: <img className="montd-story-bg" src={storyBg(l[1])} alt="" loading="lazy" /> }];
     if (l[0] === 'n') return [{ kind: 'narration', text: l[1] }];
     if (l[0] === 'sel') return l[1].map((t) => ({ kind: 'choice', text: t }));
@@ -107,12 +120,26 @@ export default function StoryDetail() {
         )}
         actions={<ReadingSizeControl />}
       />
+      <UrlTabs label={tx('Story view', 'ストーリーの表示')} idBase="montd-story" active={view} onChange={setView} tabs={[
+        { id: 'scene', label: tx('Scene', 'シーン') },
+        { id: 'text', label: tx('Text', 'テキスト') },
+      ]} />
       {nav}
       <LoadState loading={linesLoading} error={linesError} labels={HUB.load} />
-      {lines && (
-        <div className="montd-story" style={{ fontSize: `${size}em` }}>
-          <StoryLines lines={views} lang="ja" renderLink={renderLink} empty={tx('This story has no text.', 'このストーリーにはテキストがありません。')} />
-        </div>
+      {lines && view === 'scene' && (
+        <TabPanel tab="scene" idBase="montd-story">
+          <div style={{ '--montd-read': size } as CSSProperties}>
+            <StoryScene key={e.id} lines={lines} art={art} title={title} lang="ja" linkName={linkName}
+              onEnd={next ? () => navigate(`/story/${next.id}`) : undefined} />
+          </div>
+        </TabPanel>
+      )}
+      {lines && view === 'text' && (
+        <TabPanel tab="text" idBase="montd-story">
+          <div className="montd-story" style={{ fontSize: `${size}em` }}>
+            <StoryLines lines={views} lang="ja" renderLink={renderLink} empty={tx('This story has no text.', 'このストーリーにはテキストがありません。')} />
+          </div>
+        </TabPanel>
       )}
       {lines && nav}
     </>

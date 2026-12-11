@@ -399,3 +399,27 @@
 .montd-weather-pick .hub-btn--primary .montd-muted { color: inherit; opacity: 0.75; }
 .montd-list { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
 .montd-npc { margin-top: 16px; display: grid; gap: 8px; }
+
+/* --- story scene (storyScene.tsx on game-hub's .hub-scene-*): the frame is an inline-size container, so sizes are
+   in cqw; the reading size comes in as --montd-read --- */
+:root {
+  --montd-scene-black: #000;
+  --montd-scene-window: rgba(12, 14, 22, 0.78);
+  --montd-scene-window-line: rgba(255, 255, 255, 0.18);
+  --montd-scene-text: #f4f4f6;
+  --montd-scene-shadow: rgba(0, 0, 0, 0.9);
+}
+.montd-scene { width: min(100%, calc((100dvh - 140px) * 16 / 9)); margin: 16px auto 0; display: flex; flex-direction: column; }
+.montd-scene:fullscreen, .montd-scene--theater { width: 100%; height: 100%; margin: 0; justify-content: center; background: var(--montd-scene-black); padding: 8px; }
+.montd-scene--theater:not(:fullscreen) { position: fixed; inset: 0; z-index: var(--hub-z-theater); }
+.montd-scene:fullscreen .montd-scene__frame, .montd-scene--theater .montd-scene__frame { width: min(100%, calc((100dvh - 80px) * 16 / 9)); margin: 0 auto; }
+.montd-scene__bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.montd-scene__chara { position: absolute; max-width: none; pointer-events: none; }
+.montd-scene__text.hub-scene-text { left: 4cqw; right: 4cqw; bottom: 1.6cqw; min-height: 12cqw; padding: 1.4cqw 2.4cqw;
+  font-size: calc(max(12px, 1.6cqw) * var(--montd-read, 1)); line-height: 1.55; color: var(--montd-scene-text);
+  background: var(--montd-scene-window); border: 1px solid var(--montd-scene-window-line); border-radius: var(--hub-radius-md); }
+.montd-scene__text .hub-scene-name { font-size: 0.9em; }
+.montd-scene__text .hub-scene-name a { color: inherit; }
+.montd-scene__text .hub-scene-line { text-shadow: 0 0.1cqw 0.25cqw var(--montd-scene-shadow); }
+.montd-scene__title { position: absolute; top: 0.9cqw; left: 1.4cqw; padding: 0.25cqw 1cqw; font-size: max(11px, 1.2cqw);
+  color: var(--montd-scene-text); background: var(--montd-scene-window); border-radius: var(--hub-radius-sm); }

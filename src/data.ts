@@ -446,7 +446,12 @@ export const useEnemies = () => useData<Record<string, Enemy>>('enemies');
 export const useStageMap = (id: number | undefined) => useData<StageMap>(id ? `maps/${id}` : null);
 export const useShops = () => useData<Shop[]>('shops');
 /** Story standing art: every pose the story's character table uses, with the names it is shown under. */
-export const useStoryArt = () => useData<{ base: string; res: number; names: string[]; namesJa?: string[]; file: string; still?: number }[]>('storyart');
+export const useStoryArt = () => useData<StoryArt[]>('storyart');
+export interface StoryArt {
+  base: string; res: number; names: string[]; namesJa?: string[]; file: string; still?: number;
+  /** the still's box in skeleton units [x, y, w, h] (origin = the skeleton's root, y down) */
+  box?: [number, number, number, number];
+}
 export const useBeasts = () => useData<{ beasts: Beast[]; levelBuffs: BeastBuff[]; countBuffs: BeastBuff[] }>('beasts');
 /** "<kind>:<key>" -> [name, icon url | null] */
 export const useWallets = () => useData<Record<string, [string, string | null]>>('wallets');
@@ -541,8 +546,12 @@ export interface StoryEntry {
   group?: string;
   sub?: string;
 }
-/** One line of a story: a background change, a speaker's line, narration, or a choice between options. */
-export type StoryLine = ['bg', string] | ['say', string, string] | ['n', string] | ['sel', string[]];
+/** One character on stage: pose, x and y (1920x1080 screen pixels from the centre, y up), scale, layer order,
+ *  expression (a pose animation). */
+export type StoryCast = [pose: string, x: number, y: number, scale: number, z: number, expression: string];
+/** One line of a story: a background change, a speaker's line, narration, a choice between options, or the
+ *  characters on stage from here on. */
+export type StoryLine = ['bg', string] | ['say', string, string] | ['n', string] | ['sel', string[]] | ['ch', StoryCast[]];
 export const useStoryIndex = () => useData<StoryEntry[]>('story/index');
 export const useStory = (id: string | undefined) => useData<StoryLine[]>(id ? `story/${id}` : null);
 export const storyBg = (file: string) => artUrl(`/img/story/${file}.webp`);
