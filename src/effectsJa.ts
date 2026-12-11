@@ -205,7 +205,7 @@ function facts(s: string): string {
   return s.replace(/^heals /, '回復 ').replace('no damage of its own', 'ダメージなし')
     .replace(/([\d.]+)% of attack/, '攻撃力の$1%').replace(/(\d+) damage/, '$1ダメージ')
     .replace(/ \((physical|magic|piercing)\)/, (_, h) => hit(h))
-    .replace(/every ([\d.]+)s for ([\d.]+)s/, '$1秒ごと・$2秒間').replace(/([\d.]+)s windup/, '予備動作$1秒')
+    .replace(/(\d+) hits each/, '各$1ヒット').replace(/(\d+) hits/, '$1ヒット').replace(/(\d+) beams/, '$1本').replace(/every ([\d.]+)s for ([\d.]+)s/, '$1秒ごと・$2秒間').replace(/([\d.]+)s windup/, '予備動作$1秒')
     .replace(/half circle, radius (\d+)/, '半円・半径$1').replace(/circle, radius (\d+)/, '円形・半径$1').replace(/square, (\d+) from the centre/, '正方形・中心から$1')
     .replace(/rectangle (\d+) long, (\d+) wide/, '長方形・長さ$1・幅$2').replace(/cross, arms (\d+) long/, '十字・長さ$1').replace(/line (\d+) long, (\d+) wide/, '直線・長さ$1・幅$2')
     .replace(/, /g, '、');

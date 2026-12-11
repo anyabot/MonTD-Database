@@ -57,7 +57,7 @@ export interface EffectNames {
 }
 
 /** A boss's own attack. a: [type, windup ticks, % of attack, fixed damage, targets, hit type, shape, range, breadth,
- *  active ticks, tick period, offset]; talents/fx: what its hits also do. */
+ *  active ticks, tick period, offset, hits, beams]; talents/fx: what its hits also do. */
 export interface SpecialAttack { a: number[]; talents?: TalentParams; fx?: Fx[]; fields?: number[] }
 
 /** [talentId, timing, range, triggerData, activeData]; a condition is [type, nums, options, target]. */
@@ -524,7 +524,7 @@ function actionText(name: string, p: (i: number) => number | null, names: Effect
 function specialText(id: number, names: EffectNames, depth: number): string | null {
   const s = names.special?.[id];
   if (!s) return null;
-  const [type, wait, rate, fixed, targets, hitType, shape, range, breadth, active, period, offset] = s.a;
+  const [type, wait, rate, fixed, targets, hitType, shape, range, breadth, active, period, offset, hits = 1, beams = 0] = s.a;
   if (type === 8) return 'Calls in reinforcements';
   if (type === 9) return 'Revives its reinforcements';
   if (type === 10) return null; // sets a counter for its other effects
@@ -538,6 +538,8 @@ function specialText(id: number, names: EffectNames, depth: number): string | nu
   const amount = fixed > 0 ? `${fixed} damage${hit(hitType)}` : rate > 0 ? `${rate}% of attack${hit(hitType)}` : '';
   const parts = [
     hitType === 4 && amount ? `heals ${amount.replace(' damage', '')}` : amount || 'no damage of its own',
+    hits > 1 ? `${hits} hits${type === 5 && targets !== 1 || type === 6 ? ' each' : ''}` : '',
+    beams > 1 ? `${beams} beams` : '',
     active > 0 && period > 0 ? `every ${sec(period)} for ${sec(active)}` : '',
     splash && range > 1 ? splash : '',
     wait > 0 ? `${sec(wait)} windup` : '',
