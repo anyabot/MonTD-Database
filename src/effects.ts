@@ -396,7 +396,7 @@ function actionText(name: string, p: (i: number) => number | null, names: Effect
     case 'PenetrationAttack': return 'Also hits ground enemies near the target';
     case 'ExchangePointAttr': case 'ExchangePointAttrDead': {
       // the talent's range says which tiles: its own (Owner), in range, or anywhere on the map (All); a count picks at random
-      const area = rangeName === 'All' ? 'on the map' : 'in range';
+      const area = rangeName === 'All' ? 'anywhere on the map' : 'in range';
       const where = b === null || b === 0 ? (rangeName === 'Owner' ? 'its own tile' : `the tiles ${area}`)
         : b < 0 ? `every tile ${area}` : `${b} random tile${b > 1 ? 's' : ''}${rangeName === 'Owner' ? '' : ` ${area}`}`;
       return `Turns ${where} to ${elementName(names, a)}`;
@@ -559,8 +559,10 @@ export function effectsOf(talents: TalentParams, fx: Fx[] | undefined, names: Ef
     line.text = line.text.replace(/^Turns (\d+) random tiles?/, (_, k) => `Turns ${Number(k) * n} random tiles`);
     line.key = line.text.replace(NUM, 'N');
   }
-  // one tile change per element, merged: the count is per element
-  return mergeElements(mergeAlternatives(out), names).map((l) => (/^Turns .* to [^/]+ \/ /.test(l.text) ? { ...l, text: l.text.replace(/ to (?=[^/]+ \/ )/, ' to each of ') } : l));
+  // tile changes merged across elements: the count is per element, and they run one after another; each picks from
+  // all the tiles again (skipping only tiles already that element), so a later one can repaint an earlier one's tile
+  return mergeElements(mergeAlternatives(out), names).map((l) => (/^Turns .* to [^/]+ \/ /.test(l.text)
+    ? { ...l, text: `${l.text.replace(/ to (?=[^/]+ \/ )/, ' to each of ')}, in turn (a later change can repaint an earlier one)` } : l));
 }
 
 /** Lines that differ only by one element name, wherever it appears ("Range +50, Fire element, on Fire tiles" for
