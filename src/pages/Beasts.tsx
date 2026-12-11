@@ -4,6 +4,7 @@ import { img, useBeasts, useNames, useTalents, type BeastBuff } from '../data';
 import { EffectList, useEffects } from '../unitParts';
 import { effectsOf } from '../effects';
 import type { Talents } from '../talentText';
+import { HUB, tx } from '../i18n';
 
 const renderLink = routerLinks(Link, 'to');
 
@@ -14,14 +15,14 @@ function BuffTable({ title, note, rows, talents, unit }: { title: string; note: 
     <Panel title={title} note={note}>
       <div className="hub-table-wrap">
         <table className="hub-table">
-          <thead><tr><th scope="col">{unit}</th><th scope="col">Effects</th></tr></thead>
+          <thead><tr><th scope="col">{unit}</th><th scope="col">{tx('Effects', '効果')}</th></tr></thead>
           <tbody>
             {rows.filter((r) => r.ability && talents.abilities[r.ability]).map((r) => {
               const a = talents.abilities[r.ability!];
               return (
                 <tr key={`${r.min}-${r.max}`} title={a.text}>
                   <td data-label={unit} className="montd-cell-name">{r.min === r.max ? r.min : `${r.min}–${r.max}`}</td>
-                  <td data-label="Effects" className="montd-cell-wide">
+                  <td data-label={tx('Effects', '効果')} className="montd-cell-wide">
                     {fxNames ? <EffectList items={effectsOf(a.talents, a.fx, fxNames)} /> : a.text}
                   </td>
                 </tr>
@@ -41,9 +42,9 @@ export default function Beasts() {
   const { data: names } = useNames();
   return (
     <>
-      <h1 className="montd-page-title">Divine Beasts</h1>
-      <p className="montd-note">獣神: summoned during battle. Each has a passive and (except apprentices) a skill that level up; the team gains buffs from their total level and from how many you own.</p>
-      <LoadState loading={loading} error={error} />
+      <h1 className="montd-page-title">{tx('Divine Beasts', '獣神')}</h1>
+      <p className="montd-note">{tx('獣神: summoned during battle. Each has a passive and (except apprentices) a skill that level up; the team gains buffs from their total level and from how many you own.', '戦闘中に召喚します。パッシブと（見習いを除き）スキルを持ち、レベルアップします。合計レベルと所持数に応じて編成にバフがかかります。')}</p>
+      <LoadState loading={loading} error={error} labels={HUB.load} />
       {data && (
         <UnitGrid density="row" className="montd-home-units">
           {data.beasts.map((b) => (
@@ -57,8 +58,8 @@ export default function Beasts() {
       )}
       {data && talents && (
         <div className="montd-pair">
-          <BuffTable title="Total level buffs" note="While the total level of your Divine Beasts is in the range." rows={data.levelBuffs} talents={talents} unit="Total level" />
-          <BuffTable title="Collection buffs" note="With this many Divine Beasts owned." rows={data.countBuffs} talents={talents} unit="Owned" />
+          <BuffTable title={tx('Total level buffs', '合計レベルバフ')} note={tx('While the total level of your Divine Beasts is in the range.', '獣神の合計レベルがこの範囲のとき。')} rows={data.levelBuffs} talents={talents} unit={tx('Total level', '合計レベル')} />
+          <BuffTable title={tx('Collection buffs', '所持数バフ')} note={tx('With this many Divine Beasts owned.', 'この数の獣神を所持しているとき。')} rows={data.countBuffs} talents={talents} unit={tx('Owned', '所持数')} />
         </div>
       )}
     </>

@@ -6,11 +6,12 @@ import { TimeLeft, useNow } from '@altterisk/game-hub/time';
 import { jst, period, statusOf } from '../when';
 import { displayName, img, useCharacters, useGachas, type Gacha } from '../data';
 import { KIND_LABEL, PAY_LABEL, RULES, kindOf, payOf, type GachaKind, type GachaPay } from '../gachaInfo';
+import { HUB, TIME_LEFT, tn, tx } from '../i18n';
 
 const PAGE_SIZE = 24;
 type When = 'now' | 'soon' | 'ended';
-const TABS: { id: When; label: string }[] = [{ id: 'now', label: 'Running' }, { id: 'soon', label: 'Coming' }, { id: 'ended', label: 'Ended' }];
-const LEFT = { left: (x: string) => `Ends in ${x}`, upcoming: (x: string) => `Starts in ${x}` };
+const TABS: { id: When; label: string }[] = [{ id: 'now', label: tx('Running', '開催中') }, { id: 'soon', label: tx('Coming', '開催予定') }, { id: 'ended', label: tx('Ended', '終了') }];
+const LEFT = TIME_LEFT;
 const renderLink = routerLinks(Link, 'to');
 const PAYS = Object.keys(PAY_LABEL) as GachaPay[];
 const KINDS = Object.keys(KIND_LABEL) as GachaKind[];
@@ -74,21 +75,21 @@ export default function Gachas() {
   }, [inTab, params, when]);
   const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
   const cur = Math.min(page, pages);
-  const pager = <Pager page={cur} pages={pages} onPage={(p) => set('page', p > 1 ? String(p) : null)} />;
+  const pager = <Pager page={cur} pages={pages} onPage={(p) => set('page', p > 1 ? String(p) : null)} labels={HUB.pager} />;
   const active = pays.size + kinds.size + rules.size;
 
   return (
     <>
-      <h1 className="montd-page-title">Gachas</h1>
-      <UrlTabs label="Gacha period" idBase="montd-gachas" active={when} onChange={(v) => set('when', v === 'now' ? null : v)}
+      <h1 className="montd-page-title">{tx('Gachas', 'ガチャ')}</h1>
+      <UrlTabs label={tx('Gacha period', 'ガチャの期間')} idBase="montd-gachas" active={when} onChange={(v) => set('when', v === 'now' ? null : v)}
         tabs={TABS.map((t) => ({ ...t, count: counts[t.id] }))} />
       <TabPanel tab={when} idBase="montd-gachas">
-        <FilterPanel open={open} onToggle={() => setOpen(!open)} activeCount={active} phoneOnly
+        <FilterPanel labels={HUB.filters} open={open} onToggle={() => setOpen(!open)} activeCount={active} phoneOnly
           more={{
-            summary: 'Special rules',
+            summary: tx('Special rules', '特別ルール'),
             active: rules.size,
             content: (
-              <FilterRow label="Rules">
+              <FilterRow label={tx('Rules', 'ルール')}>
                 {RULES.map((r) => {
                   const n = inTab.filter((g) => passes(g, 'rule') && r.test(g)).length;
                   return n || rules.has(r.id) ? (
@@ -98,13 +99,13 @@ export default function Gachas() {
               </FilterRow>
             ),
           }}>
-          <FilterRow label="Currency">
+          <FilterRow label={tx('Currency', '通貨')}>
             {PAYS.map((p) => {
               const n = inTab.filter((g) => passes(g, 'pay') && payOf(g) === p).length;
               return n || pays.has(p) ? <FilterChip key={p} active={pays.has(p)} count={n} onClick={() => toggle('pay', pays, p)}>{PAY_LABEL[p]}</FilterChip> : null;
             })}
           </FilterRow>
-          <FilterRow label="Kind">
+          <FilterRow label={tx('Kind', '種類')}>
             {KINDS.map((k) => {
               const n = inTab.filter((g) => passes(g, 'kind') && kindOf(g) === k).length;
               return n || kinds.has(k) ? <FilterChip key={k} active={kinds.has(k)} count={n} onClick={() => toggle('kind', kinds, k)}>{KIND_LABEL[k]}</FilterChip> : null;
@@ -112,13 +113,14 @@ export default function Gachas() {
           </FilterRow>
         </FilterPanel>
         <ListToolbar
-          search={<SearchBox value={q} onChange={(v) => set('q', v || null)} placeholder="Search by gacha or featured character" label="Search gachas" />}
-          count={`${shown.length} gachas`}
+        labels={HUB.toolbar}
+          search={<SearchBox value={q} onChange={(v) => set('q', v || null)} placeholder={tx('Search by gacha or featured character', 'ガチャ名・ピックアップで検索')} label={tx('Search gachas', 'ガチャを検索')} />}
+          count={tn(shown.length, 'gacha', 'gachas', '件')}
           activeFilters={active}
           onClearFilters={() => { const n = new URLSearchParams(params); ['pay', 'kind', 'rule', 'page'].forEach((k) => n.delete(k)); setParams(n, { replace: true }); }}
         />
-        <LoadState loading={loading} error={error} />
-        {data && !shown.length && <EmptyState title="No gachas match" hint="Change the search or the filters." />}
+        <LoadState loading={loading} error={error} labels={HUB.load} />
+        {data && !shown.length && <EmptyState title={tx('No gachas match', '該当するガチャがありません')} hint={tx('Change the search or the filters.', '検索か絞り込みを変えてください。')} />}
         {pages > 1 && pager}
         <div className="montd-banner-grid">
           {paginate(shown, cur, PAGE_SIZE).map((g) => {
@@ -130,7 +132,7 @@ export default function Gachas() {
                   ? <img className="montd-banner-art" src={img.gacha(g.art)} alt="" loading="lazy" width={960} height={540} />
                   : <span className="montd-banner-art montd-banner-art--none">{(g.pickup?.length ? g.pickup : g.units ?? []).slice(0, 4).map((id) => <img key={id} src={img.char(id, 0, true)} alt="" loading="lazy" />)}</span>}
                 badge={kind !== 'normal' ? KIND_LABEL[kind] : undefined}
-                window={when === 'ended' || statusOf(g.start, g.end, now) === 'always' ? (period(g.start, g.end) || 'Always open') : <TimeLeft window={{ start: jst(g.start), end: jst(g.end) }} labels={LEFT} />}
+                window={when === 'ended' || statusOf(g.start, g.end, now) === 'always' ? (period(g.start, g.end) || tx('Always open', '常設')) : <TimeLeft window={{ start: jst(g.start), end: jst(g.end) }} labels={LEFT} />}
                 title={g.title}
                 count={(
                   <span className="montd-banner-meta">

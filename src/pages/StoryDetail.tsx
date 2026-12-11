@@ -8,10 +8,11 @@ import { img, storyBg, storyGroupKey, useCharacters, useStages, useStory, useSto
 import { NOT_FOUND_META } from '../meta';
 import { usePageMeta } from '../usePageMeta';
 import { cardCharacters, episodeTitle, groupTitle } from './Story';
+import { HUB, tx } from '../i18n';
 
 const renderLink = routerLinks(Link, 'to');
 const SECTION: Record<string, [label: string, tab: string]> = {
-  main: ['Main story', ''], event: ['Events', '?tab=event'], unit: ['Characters', '?tab=unit'], other: ['Other', '?tab=other'],
+  main: [tx('Main story', 'メインストーリー'), ''], event: [tx('Events', 'イベント'), '?tab=event'], unit: [tx('Characters', 'キャラクター'), '?tab=unit'], other: [tx('Other', 'その他'), '?tab=other'],
 };
 
 /** One story as text: background changes as scene breaks, speakers linked to their character when the name is one card's. */
@@ -28,7 +29,7 @@ export default function StoryDetail() {
   const group = e ? groupTitle(e, cards) : '';
   usePageMeta(!index ? null : !e ? NOT_FOUND_META : {
     title: `${group} ${title}`,
-    description: `${group} — ${title}: Monster Musume TD story text.`,
+    description: tx(`${group} — ${title}: Monster Musume TD story text.`, `${group} — ${title}：モンスター娘TDのストーリー。`),
   });
 
   // a speaker's name -> the character it names, when exactly one card goes by that name
@@ -62,12 +63,13 @@ export default function StoryDetail() {
     }];
   }).flat(), [lines, speaker]);
 
-  if (!index) return <LoadState loading={loading} error={error} />;
+  if (!index) return <LoadState loading={loading} error={error} labels={HUB.load} />;
   if (!e) {
     return (
       <>
-        <h1 className="montd-visually-hidden">Story not found</h1>
-        <EmptyState title="Story not found" hint={`No story with ID ${id}.`} action={<Link className="hub-btn" to="/story">All stories</Link>} />
+        <h1 className="montd-visually-hidden">{tx('Story not found', 'ストーリーが見つかりません')}</h1>
+        <EmptyState title={tx('Story not found', 'ストーリーが見つかりません')} hint={tx(`No story with ID ${id}.`, `ID ${id} のストーリーはありません。`)}
+          action={<Link className="hub-btn" to="/story">{tx('All stories', 'ストーリー一覧')}</Link>} />
       </>
     );
   }
@@ -80,7 +82,7 @@ export default function StoryDetail() {
   const [section, tab] = SECTION[e.kind];
   const owner = e.kind === 'unit' ? cards.get(e.card ?? 0) : undefined;
   const nav = (
-    <nav className="montd-story-nav" aria-label="Stories in this group">
+    <nav className="montd-story-nav" aria-label={tx('Stories in this group', 'このグループのストーリー')}>
       {prev ? <Link className="hub-btn" to={`/story/${prev.id}`}>← {episodeTitle(prev)}</Link> : <span />}
       {next ? <Link className="hub-btn" to={`/story/${next.id}`}>{episodeTitle(next)} →</Link> : <span />}
     </nav>
@@ -88,28 +90,28 @@ export default function StoryDetail() {
 
   return (
     <>
-      <Breadcrumbs items={[{ label: 'Story', href: `/story${tab}` }, { label: group }, { label: title }]} renderLink={renderLink} />
+      <Breadcrumbs items={[{ label: tx('Story', 'ストーリー'), href: `/story${tab}` }, { label: group }, { label: title }]} renderLink={renderLink} />
       <PageHeader
         title={title}
         subtitle={group}
         id={<span className="hub-id">{e.id}</span>}
         meta={(
           <MetaChips>
-            <MetaChip label="Section" value={section} href={`/story${tab}`} renderLink={renderLink} />
-            {owner && <MetaChip label="Character" value={group} href={`/characters/${owner.id}`} renderLink={renderLink} />}
-            {e.side ? <MetaChip label="Kind" value="Side story" /> : null}
-            {e.event ? <MetaChip label="Event" value={e.group} href="/events" renderLink={renderLink} /> : null}
-            {stage && <MetaChip label={e.when === 'after' ? 'After battle' : e.when === 'before' ? 'Before battle' : 'Stage'} value={stage.name} href={`/stages/${stage.id}`} renderLink={renderLink} />}
-            <MetaChip label="Lines" value={e.lines} />
+            <MetaChip label={tx('Section', '項目')} value={section} href={`/story${tab}`} renderLink={renderLink} />
+            {owner && <MetaChip label={tx('Character', 'キャラクター')} value={group} href={`/characters/${owner.id}`} renderLink={renderLink} />}
+            {e.side ? <MetaChip label={tx('Kind', '種類')} value={tx('Side story', 'サイドストーリー')} /> : null}
+            {e.event ? <MetaChip label={tx('Event', 'イベント')} value={e.group} href="/events" renderLink={renderLink} /> : null}
+            {stage && <MetaChip label={e.when === 'after' ? tx('After battle', '戦闘後') : e.when === 'before' ? tx('Before battle', '戦闘前') : tx('Stage', 'ステージ')} value={stage.name} href={`/stages/${stage.id}`} renderLink={renderLink} />}
+            <MetaChip label={tx('Lines', '行数')} value={e.lines} />
           </MetaChips>
         )}
         actions={<ReadingSizeControl />}
       />
       {nav}
-      <LoadState loading={linesLoading} error={linesError} />
+      <LoadState loading={linesLoading} error={linesError} labels={HUB.load} />
       {lines && (
         <div className="montd-story" style={{ fontSize: `${size}em` }}>
-          <StoryLines lines={views} lang="ja" renderLink={renderLink} empty="This story has no text." />
+          <StoryLines lines={views} lang="ja" renderLink={renderLink} empty={tx('This story has no text.', 'このストーリーにはテキストがありません。')} />
         </div>
       )}
       {lines && nav}

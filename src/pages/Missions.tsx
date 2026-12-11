@@ -6,6 +6,7 @@ import { MISSION_TYPE, img, useArt, useEvents, useMissions, useWallets, type Mis
 import { rewardItems } from '../rewards';
 import { useNow } from '@altterisk/game-hub/time';
 import { period, statusOf } from '../when';
+import { HUB, tn, tx } from '../i18n';
 
 const renderLink = routerLinks(Link, 'to');
 const PAGE_SIZE = 100;
@@ -18,13 +19,13 @@ function MissionTable({ list, wallets }: { list: Mission[]; wallets: Parameters<
   return (
     <div className="hub-table-wrap">
       <table className="hub-table hub-table--stack">
-        <thead><tr><th scope="col">Mission</th><th scope="col">Period</th><th scope="col">Rewards</th></tr></thead>
+        <thead><tr><th scope="col">{tx('Mission', 'ミッション')}</th><th scope="col">{tx('Period', '期間')}</th><th scope="col">{tx('Rewards', '報酬')}</th></tr></thead>
         <tbody>
           {list.map(([id, , text, start, end, rw]) => (
             <tr key={id}>
-              <td data-label="Mission" className="montd-cell-name montd-cell-wide">{text} <span className="hub-id">#{id}</span></td>
-              <td data-label="Period" className="montd-muted">{start || end ? `${start || '…'} – ${end || '…'}` : '—'}</td>
-              <td data-label="Rewards">{rw.length ? <RewardGrid items={rewardItems(rw, wallets)} min={150} /> : '—'}</td>
+              <td data-label={tx('Mission', 'ミッション')} className="montd-cell-name montd-cell-wide">{text} <span className="hub-id">#{id}</span></td>
+              <td data-label={tx('Period', '期間')} className="montd-muted">{start || end ? `${start || '…'} – ${end || '…'}` : '—'}</td>
+              <td data-label={tx('Rewards', '報酬')}>{rw.length ? <RewardGrid items={rewardItems(rw, wallets)} min={150} /> : '—'}</td>
             </tr>
           ))}
         </tbody>
@@ -74,15 +75,15 @@ export default function Missions() {
   }, [all, type, ev, q, groups]);
   const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
   const cur = Math.min(page, pages);
-  const pager = <Pager page={cur} pages={pages} onPage={(p) => set({ page: p > 1 ? String(p) : null })} />;
+  const pager = <Pager page={cur} pages={pages} onPage={(p) => set({ page: p > 1 ? String(p) : null })} labels={HUB.pager} />;
   const open = type === EVENT && ev ? groups.find((g) => String(g.id) === ev) : undefined;
 
   return (
     <>
-      <h1 className="montd-page-title">Missions</h1>
-      <UrlTabs label="Mission type" idBase="montd-missions" active={String(type)} onChange={(v) => set({ type: v === String(EVENT) ? null : v, ev: null, q: null })}
+      <h1 className="montd-page-title">{tx('Missions', 'ミッション')}</h1>
+      <UrlTabs label={tx('Mission type', 'ミッションの種類')} idBase="montd-missions" active={String(type)} onChange={(v) => set({ type: v === String(EVENT) ? null : v, ev: null, q: null })}
         tabs={types.map((t) => ({ id: String(t), label: MISSION_TYPE[t] ?? `#${t}`, count: all.filter((m) => m[1] === t).length }))} />
-      <LoadState loading={loading} error={error} />
+      <LoadState loading={loading} error={error} labels={HUB.load} />
       {type === EVENT && !ev && data && (() => {
         const card = (g: (typeof groups)[number]) => {
           const banner = bannerOf(g.ev?.banner);
@@ -90,8 +91,8 @@ export default function Missions() {
             <button key={g.id} type="button" className="montd-card" onClick={() => set({ ev: String(g.id) })}>
               {banner ? <img className="montd-card__art" src={banner} alt="" loading="lazy" /> : <span className="montd-card__art montd-card__art--none" />}
               <span className="montd-card__body">
-                <span className="montd-card__title">{g.ev?.name ?? 'Other event missions'}</span>
-                <span className="montd-muted">{[g.ev && period(g.ev.open, g.ev.close), `${g.list.length} missions`].filter(Boolean).join(' · ')}</span>
+                <span className="montd-card__title">{g.ev?.name ?? tx('Other event missions', 'その他のイベントミッション')}</span>
+                <span className="montd-muted">{[g.ev && period(g.ev.open, g.ev.close), tn(g.list.length, 'mission', 'missions', '件')].filter(Boolean).join(' · ')}</span>
               </span>
             </button>
           );
@@ -104,21 +105,21 @@ export default function Missions() {
           <>
             {running.length > 0 && (
               <>
-                <h2 className="montd-subhead">Running now</h2>
+                <h2 className="montd-subhead">{tx('Running now', '開催中')}</h2>
                 <div className="montd-cards">{running.map(card)}</div>
               </>
             )}
-            <h2 className="montd-subhead">Past events <span className="montd-muted">({past.length})</span></h2>
-            {pages > 1 && <Pager page={cur} pages={pages} onPage={(p) => set({ page: p > 1 ? String(p) : null })} />}
+            <h2 className="montd-subhead">{tx('Past events', '過去のイベント')} <span className="montd-muted">({past.length})</span></h2>
+            {pages > 1 && <Pager page={cur} pages={pages} onPage={(p) => set({ page: p > 1 ? String(p) : null })} labels={HUB.pager} />}
             <div className="montd-cards">{paginate(past, cur, CARD_PAGE).map(card)}</div>
-            {pages > 1 && <Pager page={cur} pages={pages} onPage={(p) => set({ page: p > 1 ? String(p) : null })} />}
+            {pages > 1 && <Pager page={cur} pages={pages} onPage={(p) => set({ page: p > 1 ? String(p) : null })} labels={HUB.pager} />}
           </>
         );
       })()}
       {(type !== EVENT || ev) && (
         <>
           {open && (
-            <Breadcrumbs items={[{ label: 'Event missions', href: '/missions' }, { label: open.ev?.name ?? 'Other event missions' }]} renderLink={renderLink} />
+            <Breadcrumbs items={[{ label: tx('Event missions', 'イベントミッション'), href: '/missions' }, { label: open.ev?.name ?? tx('Other event missions', 'その他のイベントミッション') }]} renderLink={renderLink} />
           )}
           {open?.ev && (
             <Panel title={open.ev.name} note={[open.ev.close && `Until ${open.ev.close}`, `${open.list.length} missions`].filter(Boolean).join(' · ')}>
@@ -126,10 +127,11 @@ export default function Missions() {
             </Panel>
           )}
           <ListToolbar
-            search={<SearchBox value={q} onChange={(v) => set({ q: v || null })} placeholder="Search missions" label="Search missions" />}
-            count={`${shown.length} missions`}
+        labels={HUB.toolbar}
+            search={<SearchBox value={q} onChange={(v) => set({ q: v || null })} placeholder={tx('Search missions', 'ミッションを検索')} label={tx('Search missions', 'ミッションを検索')} />}
+            count={tn(shown.length, 'mission', 'missions', '件')}
           />
-          {data && !shown.length && <EmptyState title="No missions match" hint="Change the search." />}
+          {data && !shown.length && <EmptyState title={tx('No missions match', '該当するミッションがありません')} hint={tx('Change the search.', '検索を変えてください。')} />}
           {pages > 1 && pager}
           <MissionTable list={paginate(shown, cur, PAGE_SIZE)} wallets={wallets} />
           {pages > 1 && pager}

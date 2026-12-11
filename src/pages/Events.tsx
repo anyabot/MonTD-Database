@@ -6,10 +6,11 @@ import { paginate } from '@altterisk/game-hub/filters';
 import { useNow } from '@altterisk/game-hub/time';
 import { img, loader, useArt, useEvents, useStages, type GameEvent } from '../data';
 import { jst, period, statusOf } from '../when';
+import { HUB, tn, tx } from '../i18n';
 
 const PAGE_SIZE = 24;
 type When = 'now' | 'ended';
-const TABS: { id: When; label: string }[] = [{ id: 'now', label: 'Running' }, { id: 'ended', label: 'Past' }];
+const TABS: { id: When; label: string }[] = [{ id: 'now', label: tx('Running', '開催中') }, { id: 'ended', label: tx('Past', '過去') }];
 
 /** Events: those running now in full (banner, stages, shop), past ones as a grid of cards, newest first. */
 export default function Events() {
@@ -46,24 +47,25 @@ export default function Events() {
   const shown = lists[when].filter((e) => !w || e.name.toLowerCase().includes(w));
   const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
   const cur = Math.min(page, pages);
-  const pager = <Pager page={cur} pages={pages} onPage={(p) => set('page', p > 1 ? String(p) : null)} />;
+  const pager = <Pager page={cur} pages={pages} onPage={(p) => set('page', p > 1 ? String(p) : null)} labels={HUB.pager} />;
   const sub = new Set(menu?.substory ?? []);
   const stagesHref = (e: GameEvent) => `/stages?cat=${sub.has(e.id) ? 'substory' : 'event'}&ch=${e.id}`;
 
   return (
     <>
-      <h1 className="montd-page-title">Events</h1>
-      <LoadState loading={loading} error={error} />
+      <h1 className="montd-page-title">{tx('Events', 'イベント')}</h1>
+      <LoadState loading={loading} error={error} labels={HUB.load} />
       {data && (
         <>
-          <UrlTabs label="Event period" idBase="montd-events" active={when} onChange={(v) => set('when', v === 'now' ? null : v)}
+          <UrlTabs label={tx('Event period', 'イベントの期間')} idBase="montd-events" active={when} onChange={(v) => set('when', v === 'now' ? null : v)}
             tabs={TABS.map((t) => ({ ...t, count: lists[t.id].length }))} />
           <TabPanel tab={when} idBase="montd-events">
             <ListToolbar
-              search={<SearchBox value={q} onChange={(v) => set('q', v || null)} placeholder="Search events" label="Search events" />}
-              count={`${shown.length} events`}
+        labels={HUB.toolbar}
+              search={<SearchBox value={q} onChange={(v) => set('q', v || null)} placeholder={tx('Search events', 'イベントを検索')} label={tx('Search events', 'イベントを検索')} />}
+              count={tn(shown.length, 'event', 'events', '件')}
             />
-            {!shown.length && <EmptyState title="No events match" hint="Change the search." />}
+            {!shown.length && <EmptyState title={tx('No events match', '該当するイベントがありません')} hint={tx('Change the search.', '検索を変えてください。')} />}
             {when === 'now' ? (
               <div className="montd-events">
                 {shown.map((e) => {
@@ -77,10 +79,10 @@ export default function Events() {
                             const s = stages?.find((x) => x.id === sid);
                             return <li key={sid}><Link to={`/stages/${sid}`}>{s?.name ?? `#${sid}`}</Link></li>;
                           })}
-                          {e.stages.length > 12 && <li><Link to={stagesHref(e)}>+{e.stages.length - 12} more</Link></li>}
+                          {e.stages.length > 12 && <li><Link to={stagesHref(e)}>{tx(`+${e.stages.length - 12} more`, `ほか${e.stages.length - 12}件`)}</Link></li>}
                         </ul>
                       )}
-                      {e.shop && <Link className="hub-btn" to={`/exchange/${e.shop}`}>Exchange shop</Link>}
+                      {e.shop && <Link className="hub-btn" to={`/exchange/${e.shop}`}>{tx('Exchange shop', '交換所')}</Link>}
                     </Panel>
                   );
                 })}
@@ -98,8 +100,8 @@ export default function Events() {
                           <span className="montd-card__title">{e.name}</span>
                           <span className="montd-muted">{period(e.open, e.close)}</span>
                           <span className="montd-card__links">
-                            {!!e.stages?.length && <Link to={stagesHref(e)}>{e.stages.length} stages</Link>}
-                            {e.shop && <Link to={`/exchange/${e.shop}`}>Exchange shop</Link>}
+                            {!!e.stages?.length && <Link to={stagesHref(e)}>{tn(e.stages.length, 'stage', 'stages', 'ステージ')}</Link>}
+                            {e.shop && <Link to={`/exchange/${e.shop}`}>{tx('Exchange shop', '交換所')}</Link>}
                           </span>
                         </span>
                       </div>

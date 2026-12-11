@@ -4,6 +4,7 @@ import { LoadState, Panel } from '@altterisk/game-hub';
 import { displayName, img, useCharacters, useEffectNames, useEnemies, useTalents } from '../data';
 import { effectsOf, type Fx } from '../effects';
 import { EffectList } from '../unitParts';
+import { HUB, JA, tx } from '../i18n';
 
 interface Source { kind: 'char' | 'enemy'; id: number; name: string; icon: number; via: string; versions?: number }
 
@@ -64,10 +65,9 @@ export default function Weather() {
 
   return (
     <>
-      <h1 className="montd-page-title">Weather</h1>
-      <p className="montd-muted">Some skills and enemy abilities change the weather for a while. Each weather has its own effects, and some
-        units get stronger in a given weather.</p>
-      <LoadState loading={loading} error={error} />
+      <h1 className="montd-page-title">{tx('Weather', '天候')}</h1>
+      <p className="montd-muted">{tx('Some skills and enemy abilities change the weather for a while. Each weather has its own effects, and some units get stronger in a given weather.', '一部のスキルや敵のアビリティは一定時間天候を変えます。天候ごとに効果があり、天候で強くなるユニットもいます。')}</p>
+      <LoadState loading={loading} error={error} labels={HUB.load} />
       {info && (() => {
         const cur = info.find((x) => String(x.w) === params.get('w')) ?? info[0];
         if (!cur) return null;
@@ -80,25 +80,25 @@ export default function Weather() {
         );
         return (
           <>
-            <div className="montd-weather-pick" role="group" aria-label="Weather">
+            <div className="montd-weather-pick" role="group" aria-label={tx('Weather', '天候')}>
               {info.map((x) => (
                 <button key={x.w} type="button" className={`hub-btn hub-btn--sm${x.w === cur.w ? ' hub-btn--primary' : ''}`} aria-pressed={x.w === cur.w}
                   onClick={() => { const n = new URLSearchParams(params); if (x.w === info[0].w) n.delete('w'); else n.set('w', String(x.w)); setParams(n, { replace: true }); }}>
-                  {x.en}{x.by.length + x.likes.length > 0 && <span className="montd-muted"> {x.by.length + x.likes.length}</span>}
+                  {JA ? x.jp : x.en}{x.by.length + x.likes.length > 0 && <span className="montd-muted"> {x.by.length + x.likes.length}</span>}
                 </button>
               ))}
             </div>
             <div>
-              <Panel title={`${cur.en} · ${cur.jp}`}>
-                {first ? version(first) : <p className="montd-muted">No effect data in the game files.</p>}
+              <Panel title={JA ? cur.jp : `${cur.en} · ${cur.jp}`}>
+                {first ? version(first) : <p className="montd-muted">{tx('No effect data in the game files.', 'ゲームのファイルに効果データがありません。')}</p>}
                 {rest.length > 0 && (
                   <details className="montd-gacha__all">
-                    <summary>{rest.length} other version{rest.length > 1 ? 's' : ''} (same weather from other skills, with other numbers or targets)</summary>
+                    <summary>{tx(`${rest.length} other version${rest.length > 1 ? 's' : ''} (same weather from other skills, with other numbers or targets)`, `ほか${rest.length}種（他のスキルによる同じ天候で、数値や対象が異なる）`)}</summary>
                     {rest.map(version)}
                   </details>
                 )}
-                <SourceList title="Brought by" list={cur.by} />
-                <SourceList title="Stronger in it" list={cur.likes} />
+                <SourceList title={tx('Brought by', '天候を変える')} list={cur.by} />
+                <SourceList title={tx('Stronger in it', 'この天候で強化')} list={cur.likes} />
               </Panel>
             </div>
           </>

@@ -4,6 +4,7 @@ import { EmptyState, FilterChip, FilterPanel, FilterRow, ListToolbar, LoadState,
 import { paginate } from '@altterisk/game-hub/filters';
 import { img, useEffectNames, useEnemies, useNames, useStages, type Enemy } from '../data';
 import { tribeEn } from '../enemyParts';
+import { HUB, tx } from '../i18n';
 
 const PAGE_SIZE = 100;
 
@@ -48,16 +49,16 @@ export default function Enemies() {
   const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
   const cur = Math.min(page, pages);
   const items = paginate(shown, cur, PAGE_SIZE);
-  const pager = <Pager page={cur} pages={pages} onPage={(p) => set('page', p > 1 ? String(p) : null)} />;
+  const pager = <Pager page={cur} pages={pages} onPage={(p) => set('page', p > 1 ? String(p) : null)} labels={HUB.pager} />;
   const stageName = (id: number) => stages?.find((s) => s.id === id)?.name ?? `#${id}`;
   const elements = [...new Set(all.map((e) => e.element))].sort((a, b) => a - b);
 
   return (
     <>
-      <h1 className="montd-page-title">Enemies</h1>
+      <h1 className="montd-page-title">{tx('Enemies', '敵')}</h1>
       {elements.length > 1 && (
-      <FilterPanel open={open} onToggle={() => setOpen(!open)} activeCount={element ? 1 : 0} phoneOnly>
-        <FilterRow label="Element">
+      <FilterPanel labels={HUB.filters} open={open} onToggle={() => setOpen(!open)} activeCount={element ? 1 : 0} phoneOnly>
+        <FilterRow label={tx('Element', '属性')}>
           {elements.map((el) => (
             <FilterChip key={el} active={element === String(el)} onClick={() => set('element', element === String(el) ? null : String(el))}
               count={all.filter((e) => e.element === el).length}>
@@ -68,30 +69,31 @@ export default function Enemies() {
       </FilterPanel>
       )}
       <ListToolbar
-        search={<SearchBox value={q} onChange={(v) => set('q', v || null)} placeholder="Search by name, tribe or ID" label="Search enemies" />}
-        count={`${shown.length} enemies (${shown.reduce((n, e) => n + e.versions.length, 0)} versions)`}
+        labels={HUB.toolbar}
+        search={<SearchBox value={q} onChange={(v) => set('q', v || null)} placeholder={tx('Search by name, tribe or ID', '名前・種族・IDで検索')} label={tx('Search enemies', '敵を検索')} />}
+        count={tx(`${shown.length} enemies (${shown.reduce((n, e) => n + e.versions.length, 0)} versions)`, `${shown.length}体（${shown.reduce((n, e) => n + e.versions.length, 0)}バージョン）`)}
       />
-      <LoadState loading={loading} error={error} />
-      {data && !shown.length && <EmptyState title="No enemies match" hint="Change the search or the element." />}
+      <LoadState loading={loading} error={error} labels={HUB.load} />
+      {data && !shown.length && <EmptyState title={tx('No enemies match', '該当する敵がいません')} hint={tx('Change the search or the element.', '検索か属性を変えてください。')} />}
       {pages > 1 && pager}
       <div className="hub-table-wrap">
         <table className="hub-table hub-table--stack">
-          <thead><tr><th scope="col">Enemy</th><th scope="col">HP</th><th scope="col">Attack</th><th scope="col">Defense</th><th scope="col">Magic def.</th><th scope="col">Range</th><th scope="col">Appears in</th></tr></thead>
+          <thead><tr><th scope="col">{tx('Enemy', '敵')}</th><th scope="col">HP</th><th scope="col">{tx('Attack', '攻撃力')}</th><th scope="col">{tx('Defense', '物理防御')}</th><th scope="col">{tx('Magic def.', '魔法防御')}</th><th scope="col">{tx('Range', '射程')}</th><th scope="col">{tx('Appears in', '出現ステージ')}</th></tr></thead>
           <tbody>
             {items.map((e) => (
               <tr key={e.id}>
-                <td data-label="Enemy" className="montd-cell-name">
+                <td data-label={tx('Enemy', '敵')} className="montd-cell-name">
                   <span className="montd-inline-icon"><img src={img.char(e.icon, 0, true)} alt="" loading="lazy" />
                     <span><Link to={`/enemies/${e.id}`}>{e.name}</Link> <span className="hub-id">#{e.id}</span>
-                      {e.versions.length > 1 && <span className="montd-muted"> · {e.versions.length} versions</span>}<span className="montd-muted"> {[names?.elementEn[e.element] ?? names?.element[e.element], tribeEn(e.tribe, fxNames ?? undefined)].filter(Boolean).join(' · ')}</span></span>
+                      {e.versions.length > 1 && <span className="montd-muted"> · {tx(`${e.versions.length} versions`, `${e.versions.length}バージョン`)}</span>}<span className="montd-muted"> {[names?.elementEn[e.element] ?? names?.element[e.element], tribeEn(e.tribe, fxNames ?? undefined)].filter(Boolean).join(' · ')}</span></span>
                   </span>
                 </td>
                 <td data-label="HP">{span(e.versions, 'life')}</td>
-                <td data-label="Attack">{span(e.versions, 'power')}</td>
-                <td data-label="Defense">{span(e.versions, 'defense')}</td>
-                <td data-label="Magic def.">{span(e.versions, 'mdef')}</td>
-                <td data-label="Range">{span(e.versions, 'range')}</td>
-                <td data-label="Appears in" className="montd-cell-wide">
+                <td data-label={tx('Attack', '攻撃力')}>{span(e.versions, 'power')}</td>
+                <td data-label={tx('Defense', '物理防御')}>{span(e.versions, 'defense')}</td>
+                <td data-label={tx('Magic def.', '魔法防御')}>{span(e.versions, 'mdef')}</td>
+                <td data-label={tx('Range', '射程')}>{span(e.versions, 'range')}</td>
+                <td data-label={tx('Appears in', '出現ステージ')} className="montd-cell-wide">
                   {(() => {
                     const st = [...new Set(e.versions.flatMap((v) => v.stages ?? []))];
                     return (

@@ -1,6 +1,8 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { LinkBase } from '@altterisk/game-hub';
+import { LANG_BASE } from './i18n';
 import App from './App';
 import Home from './pages/Home';
 import Characters from './pages/Characters';
@@ -36,7 +38,8 @@ import './styles.css';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <BrowserRouter>
+    <BrowserRouter basename={LANG_BASE || undefined}>
+      <LinkBase base={LANG_BASE}>
       <Routes>
         <Route path="/" element={<App />}>
           <Route index element={<Home />} />
@@ -66,6 +69,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>
+      </LinkBase>
     </BrowserRouter>
   </React.StrictMode>,
 );

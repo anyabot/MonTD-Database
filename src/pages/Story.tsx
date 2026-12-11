@@ -2,10 +2,11 @@ import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { EmptyState, LoadState, Panel, SearchBox, TabPanel, UrlTabs } from '@altterisk/game-hub';
 import { displayName, img, storyGroupKey, useCharacters, useStoryIndex, type Character, type StoryEntry } from '../data';
+import { HUB, tx } from '../i18n';
 
 type Tab = 'main' | 'event' | 'unit' | 'other';
 const TABS: { id: Tab; label: string }[] = [
-  { id: 'main', label: 'Main story' }, { id: 'event', label: 'Events' }, { id: 'unit', label: 'Characters' }, { id: 'other', label: 'Other' },
+  { id: 'main', label: tx('Main story', 'メインストーリー') }, { id: 'event', label: tx('Events', 'イベント') }, { id: 'unit', label: tx('Characters', 'キャラクター') }, { id: 'other', label: tx('Other', 'その他') },
 ];
 
 /** The first character of each card (its base outfit): the face and name a card's stories are filed under. */
@@ -16,13 +17,13 @@ export function cardCharacters(chars: Character[] | undefined): Map<number, Char
 }
 
 /** A story's name within its group: main-story titles repeat their chapter ("序章_01話前半", "１章_01話前半"). */
-export const episodeTitle = (e: StoryEntry) => (e.kind === 'main' ? e.title.replace(/^[^_]+_\s*/, '').replace(/^(?:Prologue|Chapter \d+) · /, '') : e.title);
+export const episodeTitle = (e: StoryEntry) => (e.kind === 'main' ? e.title.replace(/^[^_]+_\s*/, '').replace(/^(?:Prologue|Chapter \d+|序章|\d+章) · /, '') : e.title);
 
 /** The heading of a story's group. */
 export function groupTitle(e: StoryEntry, cards: Map<number, Character>): string {
   if (e.kind === 'main') return e.chapterEn ?? e.chapter ?? '';
-  if (e.kind === 'unit') { const c = cards.get(e.card ?? 0); return c ? displayName(c) : `Card ${e.card}`; }
-  return [e.group, e.sub].filter(Boolean).join(' · ') || 'Other';
+  if (e.kind === 'unit') { const c = cards.get(e.card ?? 0); return c ? displayName(c) : `${tx('Card', 'カード')} ${e.card}`; }
+  return [e.group, e.sub].filter(Boolean).join(' · ') || tx('Other', 'その他');
 }
 
 interface Group { key: string; title: string; icon?: number; list: StoryEntry[] }
@@ -73,18 +74,18 @@ export default function Story() {
 
   return (
     <>
-      <h1 className="montd-page-title">Story</h1>
-      <p className="montd-muted">The game's scenario text: English where translated, Japanese otherwise (Settings › Game text switches). Adult scenes are left out.</p>
-      <LoadState loading={loading} error={error} />
+      <h1 className="montd-page-title">{tx('Story', 'ストーリー')}</h1>
+      <p className="montd-muted">{tx('The game\'s scenario text: English where translated, Japanese otherwise (Settings › Language switches). Adult scenes are left out.', 'ゲームのシナリオテキストです。成人向けシーンは除外しています。')}</p>
+      <LoadState loading={loading} error={error} labels={HUB.load} />
       {data && (
         <>
-          <UrlTabs label="Story sections" idBase="montd-story" active={tab} onChange={(t) => set({ tab: t === 'main' ? null : t })}
+          <UrlTabs label={tx('Story sections', 'ストーリーの項目')} idBase="montd-story" active={tab} onChange={(t) => set({ tab: t === 'main' ? null : t })}
             tabs={TABS.map((t) => ({ ...t, count: counts[t.id] }))} />
           <TabPanel tab={tab} idBase="montd-story">
             <div className="montd-stack">
-              <SearchBox value={q} onChange={(v) => set({ q: v || null })} label="Search stories"
-                placeholder={tab === 'unit' ? 'Search by character or story title' : 'Search by title'} />
-              {!groups.length && <EmptyState title="No stories match" hint="Try a different search." />}
+              <SearchBox value={q} onChange={(v) => set({ q: v || null })} label={tx('Search stories', 'ストーリーを検索')}
+                placeholder={tab === 'unit' ? tx('Search by character or story title', 'キャラクター名・タイトルで検索') : tx('Search by title', 'タイトルで検索')} />
+              {!groups.length && <EmptyState title={tx('No stories match', '該当するストーリーがありません')} hint={tx('Try a different search.', '別の言葉で検索してください。')} />}
               {groups.map((g) => (
                 <Panel key={g.key} title={(
                   <span className="montd-story-group">
@@ -96,7 +97,7 @@ export default function Story() {
                     {g.list.map((e) => (
                       <li key={e.id}>
                         <Link className="hub-btn hub-btn--sm" to={`/story/${e.id}`}>
-                          {e.side ? 'Side story: ' : ''}{episodeTitle(e)}
+                          {e.side ? tx('Side story: ', 'サイドストーリー: ') : ''}{episodeTitle(e)}
                         </Link>
                       </li>
                     ))}

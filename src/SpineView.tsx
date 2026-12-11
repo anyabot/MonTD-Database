@@ -17,6 +17,7 @@ import type { ArchiveFiles } from '@altterisk/game-hub/archive';
 import {
   ActionButton, ControlRow, ControlSection, LayerPanel, OverlaySelect, ToggleRow, ViewerShell, type LayerItem, type SelectOption,
 } from '@altterisk/game-hub/viewer';
+import { JA, tx } from './i18n';
 
 export interface SpineEntry {
   /** "ch_10006.json": served at /spine/ch_10006/ch_10006.json with ch_10006.atlas and its pages. */
@@ -28,10 +29,19 @@ const MAX_EXPORT_DIM = 16384;
 const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2];
 const SPEED_OPTIONS: SelectOption[] = SPEEDS.map((s) => ({ value: String(s), label: `${s}x` }));
 const BACKDROPS: SelectOption[] = [
-  { value: 'stage', label: 'Stage' }, { value: 'checker', label: 'Checker' }, { value: 'none', label: 'None' },
+  { value: 'stage', label: tx('Stage', 'ステージ') }, { value: 'checker', label: tx('Checker', '市松模様') }, { value: 'none', label: tx('None', 'なし') },
 ];
 const BACKDROP_CLASS: Record<string, string> = { stage: 'montd-stage', checker: 'montd-checker', none: '' };
-const CAPTURE_LABELS = { unsupported: 'Recording is not supported in this browser', withAudio: 'with audio', visualOnly: 'visual only' };
+const CAPTURE_LABELS = {
+  unsupported: tx('Recording is not supported in this browser', 'このブラウザは録画に対応していません'), withAudio: tx('with audio', '音声あり'), visualOnly: tx('visual only', '映像のみ'),
+};
+/** The layer panel in Japanese (the hub's English otherwise). */
+const LAYER_LABELS = JA ? {
+  title: 'レイヤー', hidden: (n: number) => `${n}件非表示`, reset: 'リセット', showAll: 'すべて表示', close: '閉じる', filter: 'レイヤーを絞り込み',
+  noMatch: '該当なし', count: (n: number) => `${n}件`, showGroup: 'グループを表示', hideGroup: 'グループを隠す',
+  showGroupAria: (g: string) => `${g}を表示`, hideGroupAria: (g: string) => `${g}を隠す`,
+  showSlot: (s: string) => `${s}を表示`, hideSlot: (s: string) => `${s}を隠す`,
+} : undefined;
 
 type Controls = {
   nativeScale: () => number;
@@ -288,93 +298,93 @@ export function SpineView({ entries, height = '64vh' }: { entries: readonly Spin
   const { recording, exporting } = capture;
 
   return (
-    <ViewerShell height={height} theater={theater} onTheaterChange={setTheater} labels={{ exitTheater: 'Exit theatre' }}
+    <ViewerShell height={height} theater={theater} onTheaterChange={setTheater} labels={{ exitTheater: tx('Exit theatre', 'シアターを終了') }}
       stage={<>
         <Box position="absolute" inset={0} className={BACKDROP_CLASS[backdrop]} />
         <Box ref={hostRef} position="absolute" inset={0} className="hub-canvas-host" opacity={ready ? 1 : 0} />
         {!ready && !error && (
           <Center position="absolute" inset={0} color="gray.500" pointerEvents="none" flexDirection="column" gap={2}>
-            <Spinner /><Text fontSize="sm">Loading</Text>
+            <Spinner /><Text fontSize="sm">{tx('Loading', '読み込み中')}</Text>
           </Center>
         )}
         {error && <Center position="absolute" inset={0} px={4}><Text fontSize="sm" color="red.300">{error}</Text></Center>}
       </>}
       panel={<>
-        <ControlSection title="Model">
+        <ControlSection title={tx('Model', 'モデル')}>
           {options.length > 1 && (
-            <ControlRow label="Model">
-              <OverlaySelect icon="body" value={current} options={options} minW="0" label="Model" onChange={setFile} />
+            <ControlRow label={tx('Model', 'モデル')}>
+              <OverlaySelect icon="body" value={current} options={options} minW="0" label={tx('Model', 'モデル')} onChange={setFile} />
             </ControlRow>
           )}
           {skins.length > 1 && (
-            <ControlRow label="Skin">
-              <OverlaySelect icon="layers" value={skin} options={skins.map((s) => ({ value: s, label: s }))} minW="0" label="Skin" onChange={setSkin} />
+            <ControlRow label={tx('Skin', 'スキン')}>
+              <OverlaySelect icon="layers" value={skin} options={skins.map((s) => ({ value: s, label: s }))} minW="0" label={tx('Skin', 'スキン')} onChange={setSkin} />
             </ControlRow>
           )}
-          <Text fontSize="xs" color="gray.500" fontFamily="mono">{`${animations.length} anims · ${layers.length} slots · Spine 3.8`}</Text>
+          <Text fontSize="xs" color="gray.500" fontFamily="mono">{tx(`${animations.length} anims · ${layers.length} slots · Spine 3.8`, `アニメ${animations.length} · スロット${layers.length} · Spine 3.8`)}</Text>
         </ControlSection>
-        <ControlSection title="Playback">
-          <ControlRow label="Animation">
-            <OverlaySelect icon="body" value={animation} minW="0" label="Animation"
+        <ControlSection title={tx('Playback', '再生')}>
+          <ControlRow label={tx('Animation', 'アニメーション')}>
+            <OverlaySelect icon="body" value={animation} minW="0" label={tx('Animation', 'アニメーション')}
               options={animations.map((a) => ({ value: a, label: a }))} onChange={setAnimation} />
           </ControlRow>
-          <ControlRow label="Speed">
-            <OverlaySelect icon="speed" value={String(speed)} options={SPEED_OPTIONS} minW="0" label="Playback speed"
+          <ControlRow label={tx('Speed', '速度')}>
+            <OverlaySelect icon="speed" value={String(speed)} options={SPEED_OPTIONS} minW="0" label={tx('Playback speed', '再生速度')}
               onChange={(v) => setSpeed(Number(v))} />
           </ControlRow>
-          <ToggleRow label="Loop" value={loop} onChange={setLoop} />
+          <ToggleRow label={tx('Loop', 'ループ')} value={loop} onChange={setLoop} />
           <Wrap spacing={1} pt={1}>
-            <WrapItem><ActionButton icon={playing ? 'pause' : 'play'} label={playing ? 'Pause' : 'Play'} onClick={() => setPlaying(!playing)} /></WrapItem>
-            <WrapItem><ActionButton icon="reload" label="Restart" onClick={() => setRun((v) => v + 1)} /></WrapItem>
+            <WrapItem><ActionButton icon={playing ? 'pause' : 'play'} label={playing ? tx('Pause', '一時停止') : tx('Play', '再生')} onClick={() => setPlaying(!playing)} /></WrapItem>
+            <WrapItem><ActionButton icon="reload" label={tx('Restart', '最初から')} onClick={() => setRun((v) => v + 1)} /></WrapItem>
           </Wrap>
         </ControlSection>
-        <ControlSection title="Export">
+        <ControlSection title={tx('Export', '書き出し')}>
           <Wrap spacing={1}>
             <WrapItem>
-              <OverlaySelect icon="record" value={capture.videoFormat} options={VIDEO_FORMATS} minW="0" label="Video format"
+              <OverlaySelect icon="record" value={capture.videoFormat} options={VIDEO_FORMATS} minW="0" label={tx('Video format', '動画形式')}
                 onChange={(v) => { if (!recording && !exporting) capture.setVideoFormat(v as VideoFormat); }} />
             </WrapItem>
             {capture.videoFormat !== 'webm' && (
               <WrapItem>
-                <OverlaySelect icon="reload" value={capture.videoLength} minW="0" label="Video length"
-                  options={[{ value: 'record', label: 'Manual' }, { value: 'loop', label: 'One loop' }]}
+                <OverlaySelect icon="reload" value={capture.videoLength} minW="0" label={tx('Video length', '長さ')}
+                  options={[{ value: 'record', label: tx('Manual', '手動') }, { value: 'loop', label: tx('One loop', '1ループ') }]}
                   onChange={(v) => { if (!recording && !exporting) capture.setVideoLength(v as VideoLength); }} />
               </WrapItem>
             )}
             <WrapItem>
-              <ActionButton icon="record" label={recording ? 'Stop' : 'Record'} onClick={capture.record}
+              <ActionButton icon="record" label={recording ? tx('Stop', '停止') : tx('Record', '録画')} onClick={capture.record}
                 disabled={!ready || exporting} busy={exporting && !recording} active={recording} />
             </WrapItem>
           </Wrap>
           <Wrap spacing={1} pt={1}>
             <WrapItem>
-              <OverlaySelect icon="save" value={capture.stillFormat} options={STILL_FORMATS} minW="0" label="Image format"
+              <OverlaySelect icon="save" value={capture.stillFormat} options={STILL_FORMATS} minW="0" label={tx('Image format', '画像形式')}
                 onChange={(v) => capture.setStillFormat(v as StillFormat)} />
             </WrapItem>
             <WrapItem>
-              <OverlaySelect icon="aspect" value={capture.stillCrop} minW="0" label="Image crop"
-                options={[{ value: 'bounds', label: 'Figure' }, { value: 'view', label: 'View' }]}
+              <OverlaySelect icon="aspect" value={capture.stillCrop} minW="0" label={tx('Image crop', '切り抜き')}
+                options={[{ value: 'bounds', label: tx('Figure', 'キャラのみ') }, { value: 'view', label: tx('View', '表示範囲') }]}
                 onChange={(v) => capture.setStillCrop(v as StillCrop)} />
             </WrapItem>
             <WrapItem>
-              <ActionButton icon="save" label="Save" disabled={!ready || recording || exporting}
+              <ActionButton icon="save" label={tx('Save', '保存')} disabled={!ready || recording || exporting}
                 onClick={() => { void capture.run(async () => { await ctrlRef.current?.exportStill(capture.stillFormat, capture.stillCrop); }); }} />
             </WrapItem>
           </Wrap>
           {capture.status && <Text fontSize="xs" color="gray.500">{capture.status}</Text>}
-          <Text fontSize="xs" color="gray.500">Stills save at the art&apos;s native resolution.</Text>
+          <Text fontSize="xs" color="gray.500">{tx('Stills save at the art\'s native resolution.', '静止画は元の解像度で保存します。')}</Text>
         </ControlSection>
-        <ControlSection title="View">
-          <ControlRow label="Backdrop">
-            <OverlaySelect icon="bg" value={backdrop} options={BACKDROPS} minW="0" label="Backdrop" onChange={setBackdrop} />
+        <ControlSection title={tx('View', '表示')}>
+          <ControlRow label={tx('Backdrop', '背景')}>
+            <OverlaySelect icon="bg" value={backdrop} options={BACKDROPS} minW="0" label={tx('Backdrop', '背景')} onChange={setBackdrop} />
           </ControlRow>
           <Wrap spacing={1}>
-            <WrapItem><ActionButton icon="aspect" label="Fit" disabled={!ready} onClick={() => ctrlRef.current?.fit()} /></WrapItem>
+            <WrapItem><ActionButton icon="aspect" label={tx('Fit', '全体表示')} disabled={!ready} onClick={() => ctrlRef.current?.fit()} /></WrapItem>
           </Wrap>
-          <ToggleRow label="Theatre" value={theater} onChange={setTheater} />
-          <ToggleRow label="Layers" value={layersOpen} onChange={setLayersOpen} />
+          <ToggleRow label={tx('Theatre', 'シアター')} value={theater} onChange={setTheater} />
+          <ToggleRow label={tx('Layers', 'レイヤー')} value={layersOpen} onChange={setLayersOpen} />
           {layersOpen && (
-            <LayerPanel items={layers} hidden={hidden} onSet={setLayer} onReset={() => setLayer([...hidden], false)} onClose={() => setLayersOpen(false)} />
+            <LayerPanel items={layers} hidden={hidden} onSet={setLayer} onReset={() => setLayer([...hidden], false)} onClose={() => setLayersOpen(false)} labels={LAYER_LABELS} />
           )}
         </ControlSection>
       </>} />

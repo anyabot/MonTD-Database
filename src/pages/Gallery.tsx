@@ -5,20 +5,21 @@ import {
 } from '@altterisk/game-hub';
 import { paginate } from '@altterisk/game-hub/filters';
 import { displayName, img, useArt, useBeasts, useCharacters, useStoryArt } from '../data';
+import { HUB, tn, tx } from '../i18n';
 
 const PAGE_SIZE = 48;
 
 interface Pic { key: string; src: string; full?: string; label: string; wide?: boolean; tall?: boolean; search?: string; playable?: boolean }
 
 const TABS = [
-  ['gallery', 'Gallery'],
-  ['story', 'Story art'],
-  ['announce', 'Announcements'],
-  ['events', 'Event banners'],
+  ['gallery', tx('Gallery', 'ギャラリー')],
+  ['story', tx('Story art', '立ち絵')],
+  ['announce', tx('Announcements', 'お知らせ')],
+  ['events', tx('Event banners', 'イベントバナー')],
 ] as const;
 type Tab = (typeof TABS)[number][0];
 
-const WHO = [['', 'Everyone'], ['units', 'Playable characters'], ['others', 'Story-only characters']] as const;
+const WHO = [['', tx('Everyone', 'すべて')], ['units', tx('Playable characters', 'プレイアブル')], ['others', tx('Story-only characters', 'ストーリーのみのキャラクター')]] as const;
 
 export default function Gallery() {
   const { data, loading, error } = useArt();
@@ -52,7 +53,7 @@ export default function Gallery() {
       const others = e.names.filter((x) => x !== label);
       return {
         key: e.base, src: img.pose(e.base, true), full: img.pose(e.base), tall: true, playable: !!c,
-        label: siblings.length > 1 ? `${label} · pose ${siblings.indexOf(e.base) + 1}` : label,
+        label: siblings.length > 1 ? `${label} · ${tx('pose', 'ポーズ')} ${siblings.indexOf(e.base) + 1}` : label,
         search: queryNorm(`${e.base} ${label} ${others.join(' ')} ${(e.namesJa ?? []).join(' ')} ${c?.name ?? ''}`),
       };
     });
@@ -64,40 +65,41 @@ export default function Gallery() {
       return storyPics.filter((p) => (!who || (who === 'units') === !!p.playable) && (!w || p.search!.includes(w)));
     }
     if (!data) return [];
-    if (tab === 'gallery') return [...data.gallery].reverse().map((g) => ({ key: `g${g.id}`, src: img.gallery(g.id), label: `Gallery ${g.id}`, wide: g.w > g.h * 1.4 }));
-    if (tab === 'announce') return [...data.announce].reverse().map((a) => ({ key: `a${a.id}`, src: img.announce(a.id), label: `Announcement ${a.id}`, wide: true }));
-    return [...data.events].reverse().flatMap((e) => e.files.map((f) => ({ key: `e${e.id}${f}`, src: img.event(e.id, f), label: `Event ${e.id} · ${f}`, wide: true })));
+    if (tab === 'gallery') return [...data.gallery].reverse().map((g) => ({ key: `g${g.id}`, src: img.gallery(g.id), label: `${tx('Gallery', 'ギャラリー')} ${g.id}`, wide: g.w > g.h * 1.4 }));
+    if (tab === 'announce') return [...data.announce].reverse().map((a) => ({ key: `a${a.id}`, src: img.announce(a.id), label: `${tx('Announcement', 'お知らせ')} ${a.id}`, wide: true }));
+    return [...data.events].reverse().flatMap((e) => e.files.map((f) => ({ key: `e${e.id}${f}`, src: img.event(e.id, f), label: `${tx('Event', 'イベント')} ${e.id} · ${f}`, wide: true })));
   }, [data, tab, storyPics, q, who]);
 
   const pages = Math.max(1, Math.ceil(pics.length / PAGE_SIZE));
   const cur = Math.min(page, pages);
   const shown = paginate(pics, cur, PAGE_SIZE);
   const lightbox: LightboxItem[] = shown.map((p) => ({ srcs: [p.full ?? p.src], label: p.label, alt: p.label }));
-  const pager = <Pager page={cur} pages={pages} onPage={(p) => set('page', p > 1 ? String(p) : null)} />;
+  const pager = <Pager page={cur} pages={pages} onPage={(p) => set('page', p > 1 ? String(p) : null)} labels={HUB.pager} />;
   const count = (k: Tab) => (k === 'story' ? storyPics.length || undefined : data ? (k === 'events' ? data.events.length : data[k].length) : undefined);
 
   return (
     <>
-      <h1 className="montd-page-title">Gallery</h1>
-      <UrlTabs label="Art kind" idBase="montd-art" active={tab} onChange={(v) => set('tab', v === 'gallery' ? null : v)}
+      <h1 className="montd-page-title">{tx('Gallery', 'ギャラリー')}</h1>
+      <UrlTabs label={tx('Art kind', 'アートの種類')} idBase="montd-art" active={tab} onChange={(v) => set('tab', v === 'gallery' ? null : v)}
         tabs={TABS.map(([k, l]) => ({ id: k, label: l, count: count(k) }))} />
       {tab === 'story' ? (
         <>
-          <p className="montd-note">Every character the story shows, humans and other story-only characters included, as a still in its default expression. Open a character&apos;s page to play the expressions.</p>
-          <FilterRow label="Who">
+          <p className="montd-note">{tx('Every character the story shows, humans and other story-only characters included, as a still in its default expression. Open a character\'s page to play the expressions.', 'ストーリーに登場する全キャラクター（人間などストーリーのみのキャラクターも含む）を通常表情の静止画で。表情の切り替えはキャラクターのページで。')}</p>
+          <FilterRow label={tx('Who', '対象')}>
             {WHO.map(([k, l]) => (
               <FilterChip key={k || 'all'} active={who === k} onClick={() => set('who', k || null)}
                 count={k ? storyPics.filter((p) => (k === 'units') === !!p.playable).length : storyPics.length}>{l}</FilterChip>
             ))}
           </FilterRow>
           <ListToolbar
-            search={<SearchBox value={q} onChange={(v) => set('q', v || null)} placeholder="Search by name" label="Search story art" />}
-            count={`${pics.length} pictures`}
+        labels={HUB.toolbar}
+            search={<SearchBox value={q} onChange={(v) => set('q', v || null)} placeholder={tx('Search by name', '名前で検索')} label={tx('Search story art', '立ち絵を検索')} />}
+            count={tn(pics.length, 'picture', 'pictures', '枚')}
           />
-          <LoadState loading={storyLoading} error={storyError} />
-          {story && !pics.length && <EmptyState title="No story art matches" hint="Change the search or the filter." />}
+          <LoadState loading={storyLoading} error={storyError} labels={HUB.load} />
+          {story && !pics.length && <EmptyState title={tx('No story art matches', '該当する立ち絵がありません')} hint={tx('Change the search or the filter.', '検索か絞り込みを変えてください。')} />}
         </>
-      ) : <LoadState loading={loading} error={error} />}
+      ) : <LoadState loading={loading} error={error} labels={HUB.load} />}
       {pages > 1 && pager}
       <div className="montd-gallery">
         {shown.map((p, i) => (

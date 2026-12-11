@@ -5,14 +5,15 @@ import { artUrl } from './assets';
 import type { EffectNames } from './effects';
 import type { Talents } from './talentText';
 import { AbilityList } from './unitParts';
+import { tx } from './i18n';
 
 const fmt = (n: number) => n.toLocaleString();
 
 /** Resistance keys as the enemy data spells them. */
 const RESIST: Record<string, string> = {
-  stun: 'Stun', petrifaction: 'Petrify', poison: 'Poison', blowOff: 'Blow away', knockBack: 'Knock back', burn: 'Burn',
-  scratch: 'Scratch', frozen: 'Freeze', darkness: 'Darkness', curse: 'Curse', launch: 'Launch', flinch: 'Flinch',
-  baseStatus: 'Stat debuffs', moveSpeed: 'Slow', attackSpeed: 'Attack speed down', attackInterval: 'Attack interval up',
+  stun: tx('Stun', 'スタン'), petrifaction: tx('Petrify', '石化'), poison: tx('Poison', '毒'), blowOff: tx('Blow away', '吹き飛ばし'), knockBack: tx('Knock back', 'ノックバック'), burn: tx('Burn', '火傷'),
+  scratch: tx('Scratch', '裂傷'), frozen: tx('Freeze', '凍結'), darkness: tx('Darkness', '暗闇'), curse: tx('Curse', '呪詛'), launch: tx('Launch', '打ち上げ'), flinch: tx('Flinch', '怯み'),
+  baseStatus: tx('Stat debuffs', 'ステータス低下'), moveSpeed: tx('Slow', '移動速度低下'), attackSpeed: tx('Attack speed down', '攻撃速度低下'), attackInterval: tx('Attack interval up', '攻撃間隔増加'),
 };
 
 /** Stats at a stage's strength: HP and attack scale with it (rev %), the rest do not. */
@@ -20,15 +21,15 @@ export function enemyStats(e: Enemy, rev = 100): [string, string][] {
   const r = rev / 100;
   return [
     ['HP', fmt(Math.trunc(e.life * r))],
-    ['Attack', fmt(Math.trunc(e.power * r))],
-    ['Defense', fmt(e.defense)],
-    ['Magic defense', fmt(e.mdef)],
-    ['Range', String(e.range)],
-    ['Move speed', String(e.speed)],
-    ['Attack interval', e.interval ? `${e.interval}f` : '—'],
-    ['Targets', String(e.targets ?? 1)],
-    ['Damage', HIT_TYPE[e.hit ?? 1] ?? '—'],
-    ['Cost on defeat', e.cost ? String(e.cost) : '—'],
+    [tx('Attack', '攻撃力'), fmt(Math.trunc(e.power * r))],
+    [tx('Defense', '物理防御'), fmt(e.defense)],
+    [tx('Magic defense', '魔法防御'), fmt(e.mdef)],
+    [tx('Range', '射程'), String(e.range)],
+    [tx('Move speed', '移動速度'), String(e.speed)],
+    [tx('Attack interval', '攻撃間隔'), e.interval ? `${e.interval}f` : '—'],
+    [tx('Targets', '攻撃対象数'), String(e.targets ?? 1)],
+    [tx('Damage', 'ダメージ'), HIT_TYPE[e.hit ?? 1] ?? '—'],
+    [tx('Cost on defeat', '撃破時コスト'), e.cost ? String(e.cost) : '—'],
   ];
 }
 
@@ -44,8 +45,8 @@ export function enemyTags(e: Enemy, names: EffectNames | undefined): string[] {
     names?.elementEn?.[e.element] ?? names?.element[e.element] ?? '',
     tribeEn(e.tribe, names), tribeEn(e.sub, names),
     ...(e.traits ?? []).map((t) => names?.traitEn?.[t] ?? names?.trait[t] ?? ''),
-    e.fly ? 'Flying' : 'Ground',
-    e.uninvolved ? 'Not counted' : '',
+    e.fly ? tx('Flying', '飛行') : tx('Ground', '地上'),
+    e.uninvolved ? tx('Not counted', '撃破数に含まない') : '',
   ].filter(Boolean);
 }
 
@@ -72,7 +73,7 @@ export function EnemyCard({ id, e, count, boss, rev, names, talents, helpOpen }:
         <div>
           <Link to={`/enemies/${id}`} className="montd-enemy__name">{e.name}</Link>
           {e.nick && <span className="montd-muted"> {e.nick}</span>}
-          {boss && <span className="hub-badge hub-badge--accent montd-ml">Boss</span>}
+          {boss && <span className="hub-badge hub-badge--accent montd-ml">{tx('Boss', 'ボス')}</span>}
           {count !== undefined && <span className="hub-badge montd-ml">×{count}</span>}
           <div className="montd-muted">{enemyTags(e, names).join(' · ')}</div>
         </div>
@@ -100,7 +101,7 @@ export function EnemyHelp({ id, open }: { id: number; open?: boolean }) {
   if (!h?.parts.length) return null;
   return (
     <details className="montd-enemy__help" open={open}>
-      <summary>{h.title || 'Battle hint'} <span className="montd-muted">(in-game text)</span></summary>
+      <summary>{h.title || tx('Battle hint', 'バトルヒント')} <span className="montd-muted">{tx('(in-game text)', '（ゲーム内テキスト）')}</span></summary>
       {h.parts.map(([kind, v], i) => (kind === 'img'
         ? <img key={i} src={artUrl(v)} alt="" loading="lazy" />
         : <p key={i} className="montd-ttext">{v}</p>))}

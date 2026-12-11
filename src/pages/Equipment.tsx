@@ -3,13 +3,14 @@ import { LoadState, SearchBox, ListToolbar, UnitGrid, UnitTile, UrlTabs, EmptySt
 
 const renderLink = routerLinks(Link, 'to');
 import { img, useItems, useNames, type Items, type Names } from '../data';
+import { HUB, JA, tx } from '../i18n';
 
 const TABS: [key: keyof Items, label: string, src: (id: number) => string][] = [
-  ['equipment', 'Equipment', img.eq],
-  ['unique', 'Unique weapons', img.uw],
-  ['jobs', 'Class icons', img.job],
-  ['weaponTypes', 'Weapon types', img.weaponType],
-  ['types', 'Elements', img.type],
+  ['equipment', tx('Equipment', '装備'), img.eq],
+  ['unique', tx('Unique weapons', '専用装備'), img.uw],
+  ['jobs', tx('Class icons', 'クラスアイコン'), img.job],
+  ['weaponTypes', tx('Weapon types', '武器種'), img.weaponType],
+  ['types', tx('Elements', '属性'), img.type],
 ];
 
 /** The game's name for an icon, when the master data has one. */
@@ -41,15 +42,16 @@ export default function Equipment() {
 
   return (
     <>
-      <h1 className="montd-page-title">Equipment</h1>
-      <UrlTabs label="Item kind" idBase="montd-items" active={tab} onChange={(v) => set('tab', v === 'equipment' ? null : v)}
+      <h1 className="montd-page-title">{tx('Equipment', '装備')}</h1>
+      <UrlTabs label={tx('Item kind', 'アイテムの種類')} idBase="montd-items" active={tab} onChange={(v) => set('tab', v === 'equipment' ? null : v)}
         tabs={TABS.map(([k, l]) => ({ id: k, label: l, count: data?.[k].length }))} />
       <ListToolbar
-        search={<SearchBox value={q} onChange={(v) => set('q', v || null)} placeholder="Search by name or ID" label={`Search ${label.toLowerCase()}`} />}
-        count={`${ids.length} ${label.toLowerCase()}`}
+        labels={HUB.toolbar}
+        search={<SearchBox value={q} onChange={(v) => set('q', v || null)} placeholder={tx('Search by name or ID', '名前・IDで検索')} label={tx(`Search ${label.toLowerCase()}`, `${label}を検索`)} clearLabel={HUB.clearSearch} />}
+        count={JA ? `${ids.length}件` : `${ids.length} ${label.toLowerCase()}`}
       />
-      <LoadState loading={loading} error={error} />
-      {data && !ids.length && <EmptyState title="Nothing matches" hint="Change the search." />}
+      <LoadState loading={loading} error={error} labels={HUB.load} />
+      {data && !ids.length && <EmptyState title={tx('Nothing matches', '該当なし')} hint={tx('Change the search.', '検索を変えてください。')} />}
       <UnitGrid density="icon">
         {ids.map((id) => (
           <UnitTile key={id} density="icon" href={tab === 'equipment' ? `/get/equip/${id}` : undefined} renderLink={renderLink} art={<img className="montd-icon-art" src={src(id)} alt="" loading="lazy" />} title={nameOf(names, tab, id) ?? `No. ${id}`}

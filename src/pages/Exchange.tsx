@@ -7,11 +7,12 @@ import { useShops, useWallets, type Shop } from '../data';
 import { WalletIcon, walletOf } from '../rewards';
 import { SHOP_KIND, itemIcon, shopKind, type ShopKind } from '../shopInfo';
 import { jst, period, statusOf } from '../when';
+import { HUB, TIME_LEFT, tn, tx } from '../i18n';
 
 const PAGE_SIZE = 30;
 type When = 'now' | 'soon' | 'ended';
-const TABS: { id: When; label: string }[] = [{ id: 'now', label: 'Open' }, { id: 'soon', label: 'Coming' }, { id: 'ended', label: 'Ended' }];
-const LEFT = { left: (x: string) => `Ends in ${x}`, upcoming: (x: string) => `Opens in ${x}` };
+const TABS: { id: When; label: string }[] = [{ id: 'now', label: tx('Open', '開催中') }, { id: 'soon', label: tx('Coming', '開催予定') }, { id: 'ended', label: tx('Ended', '終了') }];
+const LEFT = TIME_LEFT;
 const KINDS = Object.keys(SHOP_KIND) as ShopKind[];
 
 /** Exchange shops as cards (currency, period, a preview of the goods), split into open / coming / ended. */
@@ -61,7 +62,7 @@ export default function Exchange() {
   }, [inTab, kind, when]);
   const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
   const cur = Math.min(page, pages);
-  const pager = <Pager page={cur} pages={pages} onPage={(p) => set('page', p > 1 ? String(p) : null)} />;
+  const pager = <Pager page={cur} pages={pages} onPage={(p) => set('page', p > 1 ? String(p) : null)} labels={HUB.pager} />;
 
   // old links: /exchange?shop=<id>
   const legacy = params.get('shop');
@@ -69,12 +70,12 @@ export default function Exchange() {
 
   return (
     <>
-      <h1 className="montd-page-title">Exchange</h1>
-      <UrlTabs label="Shop period" idBase="montd-shops" active={when} onChange={(v) => set('when', v === 'now' ? null : v)}
+      <h1 className="montd-page-title">{tx('Exchange', '交換所')}</h1>
+      <UrlTabs label={tx('Shop period', '交換所の期間')} idBase="montd-shops" active={when} onChange={(v) => set('when', v === 'now' ? null : v)}
         tabs={TABS.map((t) => ({ ...t, count: counts[t.id] }))} />
       <TabPanel tab={when} idBase="montd-shops">
-        <FilterPanel open={open} onToggle={() => setOpen(!open)} activeCount={kind ? 1 : 0} phoneOnly>
-          <FilterRow label="Paid with">
+        <FilterPanel labels={HUB.filters} open={open} onToggle={() => setOpen(!open)} activeCount={kind ? 1 : 0} phoneOnly>
+          <FilterRow label={tx('Paid with', '交換に使う')}>
             {KINDS.map((k) => {
               const n = inTab.filter((s) => shopKind(s) === k).length;
               return n || kind === k ? <FilterChip key={k} active={kind === k} count={n} onClick={() => set('kind', kind === k ? null : k)}>{SHOP_KIND[k]}</FilterChip> : null;
@@ -82,11 +83,12 @@ export default function Exchange() {
           </FilterRow>
         </FilterPanel>
         <ListToolbar
-          search={<SearchBox value={q} onChange={(v) => set('q', v || null)} placeholder="Search shops, currencies and items" label="Search exchange shops" />}
-          count={`${shown.length} shops`}
+        labels={HUB.toolbar}
+          search={<SearchBox value={q} onChange={(v) => set('q', v || null)} placeholder={tx('Search shops, currencies and items', '交換所・通貨・アイテムを検索')} label={tx('Search exchange shops', '交換所を検索')} />}
+          count={tn(shown.length, 'shop', 'shops', '件')}
         />
-        <LoadState loading={loading} error={error} />
-        {data && !shown.length && <EmptyState title="No shops match" hint="Change the search or the filter." />}
+        <LoadState loading={loading} error={error} labels={HUB.load} />
+        {data && !shown.length && <EmptyState title={tx('No shops match', '該当する交換所がありません')} hint={tx('Change the search or the filter.', '検索か絞り込みを変えてください。')} />}
         {pages > 1 && pager}
         <ul className="montd-shop-grid">
           {paginate(shown, cur, PAGE_SIZE).map((s) => {
@@ -107,7 +109,7 @@ export default function Exchange() {
                     </span>
                   </span>
                   <span className="montd-shop-card__when">
-                    {when === 'ended' || !timed ? (period(s.start, s.end) || 'Always open') : <TimeLeft window={{ start: jst(s.start), end: jst(s.end) }} labels={LEFT} />}
+                    {when === 'ended' || !timed ? (period(s.start, s.end) || tx('Always open', '常設')) : <TimeLeft window={{ start: jst(s.start), end: jst(s.end) }} labels={LEFT} />}
                   </span>
                   {!!uniq.length && (
                     <span className="montd-shop-card__goods">

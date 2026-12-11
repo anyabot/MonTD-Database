@@ -2,10 +2,11 @@
 import { useJson } from '@altterisk/game-hub/data';
 import { img, loader, type StageMap } from './data';
 import { artUrl } from './assets';
+import { tx } from './i18n';
 
 /** Deploy-point kinds: 1 melee, 2 ranged, 3 any unit; 4 is a warp node on a route, with no tile. */
 const TILE_KIND: Record<number, string> = { 1: 'near', 2: 'far', 3: 'all' };
-const TILE_LABEL: Record<string, string> = { near: 'Melee tile', far: 'Ranged tile', all: 'Any-unit tile' };
+const TILE_LABEL: Record<string, string> = { near: tx('Melee tile', '近接マス'), far: tx('Ranged tile', '遠距離マス'), all: tx('Any-unit tile', '全ユニットマス') };
 /** The game's tile sprite for a kind and element (0 = no element), and the sealed tile. */
 const tileUrl = (key: string) => artUrl(`/img/map/${key}.webp`);
 
@@ -40,7 +41,7 @@ export function StageMapView({ map, route, onRoute, elementName }: {
   const ids = Object.keys(map.routes).map(Number).sort((a, b) => a - b);
   return (
     <figure className="montd-map">
-      <svg viewBox={`${vx} ${vy} ${vw} ${vh}`} role="img" aria-label="Stage map: enemy routes, deploy points and the core">
+      <svg viewBox={`${vx} ${vy} ${vw} ${vh}`} role="img" aria-label={tx('Stage map: enemy routes, deploy points and the core', 'ステージマップ: 敵のルート、配置マス、拠点')}>
         <defs>
           <marker id="montd-arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse">
             <path d="M0,0 L10,5 L0,10 z" fill="context-stroke" />
@@ -86,7 +87,7 @@ export function StageMapView({ map, route, onRoute, elementName }: {
         })}
         {map.core.map(([x, y], i) => (
           <g key={i} transform={`translate(${x},${y})`} className="montd-map__core">
-            <title>Core: protect it from enemies that reach it</title>
+            <title>{tx('Core: protect it from enemies that reach it', '拠点: 敵の到達から守る')}</title>
             <path d={`M0,${-40 * u} L${40 * u},0 L0,${40 * u} L${-40 * u},0 z`} strokeWidth={5 * u} />
           </g>
         ))}
@@ -95,10 +96,10 @@ export function StageMapView({ map, route, onRoute, elementName }: {
         {Object.entries(TILE_LABEL).map(([k, label]) => (
           <span key={k}><img src={tileUrl(`${k}_0`)} alt="" className="montd-map__key" />{label}</span>
         ))}
-        <span><img src={tileUrl('near_2')} alt="" className="montd-map__key" />Element tile (its colour)</span>
-        <span><img src={tileUrl('sealed')} alt="" className="montd-map__key montd-map__key--seal" />Sealed</span>
+        <span><img src={tileUrl('near_2')} alt="" className="montd-map__key" />{tx('Element tile (its colour)', '属性マス（色で表示）')}</span>
+        <span><img src={tileUrl('sealed')} alt="" className="montd-map__key montd-map__key--seal" />{tx('Sealed', '封印')}</span>
         <span><span className="montd-map__core-key" aria-hidden="true" /> Core · ★ treasure</span>
-        <span>Numbered lines: enemy routes (tap to highlight)</span>
+        <span>{tx('Numbered lines: enemy routes (tap to highlight)', '番号付きの線: 敵のルート（タップで強調）')}</span>
       </figcaption>
     </figure>
   );

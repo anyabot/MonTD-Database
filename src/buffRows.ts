@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { useCharacters, useEffectNames, useTalents, type Character } from './data';
 import { effectsOf, type EffectNames } from './effects';
 import type { Talents } from './talentText';
+import { tx } from './i18n';
 
 export type BuffSource = 'skill' | 'ability' | 'awakening' | 'unique';
 export type BuffCategory = 'offense' | 'defense' | 'cost' | 'debuff' | 'status' | 'other';
@@ -22,10 +23,10 @@ export interface BuffRow {
 }
 
 export const SOURCE_LABEL: Record<BuffSource, string> = {
-  skill: 'Skill (max level)', ability: 'Ability', awakening: 'Awakening', unique: 'Exclusive equipment',
+  skill: tx('Skill (max level)', 'スキル（最大レベル）'), ability: tx('Ability', 'アビリティ'), awakening: tx('Awakening', '覚醒'), unique: tx('Exclusive equipment', '専用装備'),
 };
 export const CATEGORY_LABEL: Record<BuffCategory, string> = {
-  offense: 'Offense', defense: 'Defense', cost: 'Cost & timing', debuff: 'On enemies', status: 'Status', other: 'Other',
+  offense: tx('Offense', '攻撃'), defense: tx('Defense', '防御'), cost: tx('Cost & timing', 'コスト・時間'), debuff: tx('On enemies', '敵へ'), status: tx('Status', '状態'), other: tx('Other', 'その他'),
 };
 
 const OFFENSE = /^(Attack|Damage dealt|Critical|Range|Targets|Attack speed|Attack count|Hits N|N% chance of up to|Damage over time|Damage equal|Damage:|N damage|Ignores|Rapid fire|Same-element)/;

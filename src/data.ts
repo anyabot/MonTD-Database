@@ -1,5 +1,6 @@
 import { useJson } from '@altterisk/game-hub/data';
 import { rawLoader, tlName, translatingLoader, useGameText } from './gameText';
+import { tx } from './i18n';
 import type { GameId, UnitTier } from '@altterisk/game-hub';
 import type { Talents } from './talentText';
 import type { EffectNames } from './effects';
@@ -8,7 +9,7 @@ import { artUrl } from './assets';
 /** The hub's game id: the bar's switcher, accent colour and display font. */
 export const HUB_GAME: GameId = 'montd';
 
-export const SITE_NAME = 'Monmusu TD Database';
+export const SITE_NAME = tx('Monmusu TD Database', 'モンスター娘TD データベース');
 
 export interface Outfit {
   skin: number;
@@ -16,6 +17,8 @@ export interface Outfit {
   resource: number;
   name: string;
   text: string;
+  /** an X outfit: the outfit is all-ages, it only unlocks adult scenes (not on this site) */
+  x?: number;
 }
 
 /** One level of a character's exclusive equipment (unique_weapon_data). */
@@ -71,6 +74,10 @@ export interface Character {
   versions?: number[];
   /** Set when this ID is an outfit of the card's character, not its default look. */
   outfit?: string;
+  /** an X outfit (see Outfit.x) */
+  xSkin?: number;
+  /** Japanese pages: the English names, for search only */
+  searchEn?: string;
   /** the default-look ID of the character this outfit belongs to */
   base?: number;
   /** English: name romanised from its kana, title / species / traits translated */
@@ -377,7 +384,7 @@ export const battleTime = (frames: number) => {
   const s = frames / BATTLE_FPS;
   return s >= 60 ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : `${Math.round(s * 10) / 10}s`;
 };
-export const HIT_TYPE: Record<number, string> = { 1: 'Physical', 2: 'Magic', 3: 'Piercing', 4: 'Heal' };
+export const HIT_TYPE: Record<number, string> = { 1: tx('Physical', '物理'), 2: tx('Magic', '魔法'), 3: tx('Piercing', '貫通'), 4: tx('Heal', '回復') };
 
 export interface ShopItem {
   id: number;
@@ -446,8 +453,10 @@ export const useWallets = () => useData<Record<string, [string, string | null]>>
 
 /** The game's quest categories. */
 export const STAGE_CATEGORY: Record<number, string> = {
-  1: 'Main story', 2: 'Main story (hard)', 3: 'Daily', 4: 'Event', 5: 'Boss challenge', 6: 'Dungeon',
-  7: 'Premium dungeon', 8: 'Special challenge', 9: 'Dungeon attack', 10: 'Sugoroku', 11: 'Secret', 12: 'Temple tower',
+  1: tx('Main story', 'メインストーリー'), 2: tx('Main story (hard)', 'メインストーリー（ハード）'), 3: tx('Daily', 'デイリー'), 4: tx('Event', 'イベント'),
+  5: tx('Boss challenge', 'ボスチャレンジ'), 6: tx('Dungeon', 'ダンジョン'), 7: tx('Premium dungeon', 'プレミアムダンジョン'),
+  8: tx('Special challenge', 'スペシャルチャレンジ'), 9: tx('Dungeon attack', 'ダンジョンアタック'), 10: tx('Sugoroku', 'すごろく'), 11: tx('Secret', 'シークレット'),
+  12: tx('Temple tower', '神殿の塔'),
 };
 
 export interface GameEvent {
@@ -508,7 +517,8 @@ export const useSources = () => useData<Record<string, [number, string, number][
 export type Mission = [number, number, string, string, string, Reward[], number];
 export const useMissions = () => useData<Mission[]>('missions');
 export const MISSION_TYPE: Record<number, string> = {
-  1: 'Normal', 2: 'Daily', 3: 'Weekly', 4: 'Event', 5: 'Beginner panel', 6: 'Total login', 7: 'Start dash',
+  1: tx('Normal', '通常'), 2: tx('Daily', 'デイリー'), 3: tx('Weekly', 'ウィークリー'), 4: tx('Event', 'イベント'), 5: tx('Beginner panel', 'ビギナーパネル'),
+  6: tx('Total login', '累計ログイン'), 7: tx('Start dash', 'スタートダッシュ'),
 };
 
 /** A story in the reader's index. Main-story episodes carry their chapter and quest; event episodes their event;

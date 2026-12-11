@@ -1,3 +1,4 @@
+import { tx } from './i18n';
 /** Game dates are Japan time. Some tables store years 1000 early (1026 = 2026). */
 export function jst(s: string | undefined | null): number {
   const m = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})[ T]?(\d{1,2}:\d{2}(?::\d{2})?)?/.exec(s ?? '');
@@ -18,7 +19,7 @@ export function day(s: string | undefined | null): string {
 export function period(start?: string | null, end?: string | null): string {
   const a = day(start);
   const b = always(end) ? '' : day(end);
-  return a && b ? `${a} – ${b}` : a ? `From ${a}` : b ? `Until ${b}` : '';
+  return a && b ? `${a} – ${b}` : a ? tx(`From ${a}`, `${a}〜`) : b ? tx(`Until ${b}`, `〜${b}`) : '';
 }
 
 /** No end, or an end so far ahead the game means "permanent". */

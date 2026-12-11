@@ -1,15 +1,16 @@
 import type { Shop, ShopItem } from './data';
 import { walletOf } from './rewards';
+import { tx } from './i18n';
 
 type Wallets = Record<string, [string, string | null]>;
 
 /** What a shop takes, from its currency's wallet kind. */
 export type ShopKind = 'event' | 'gachamedal' | 'selectbox' | 'other';
 export const SHOP_KIND: Record<ShopKind, string> = {
-  event: 'Event currency',
-  gachamedal: 'Gacha medals',
-  selectbox: 'Select tickets',
-  other: 'Other',
+  event: tx('Event currency', 'イベント通貨'),
+  gachamedal: tx('Gacha medals', 'ガチャメダル'),
+  selectbox: tx('Select tickets', 'セレクトチケット'),
+  other: tx('Other', 'その他'),
 };
 export const shopKind = (s: Shop): ShopKind => {
   const k = s.currency?.[0];
@@ -28,16 +29,16 @@ export function itemIcon(it: ShopItem, wallets: Wallets | undefined): string | n
 
 /** Item groups for the shop page's filter, from the first reward's kind. */
 export const ITEM_KIND: Record<string, string> = {
-  unit: 'Characters',
-  item: 'Items',
-  equip: 'Equipment',
-  attachable: 'Sub skills',
-  unit_exp: 'Awakening',
-  ticket: 'Tickets',
-  point: 'Gold & crystals',
-  charm: 'Charms',
-  bom: 'Divine Beasts',
-  lootbox: 'Boxes',
-  selectbox: 'Boxes',
+  unit: tx('Characters', 'キャラクター'),
+  item: tx('Items', 'アイテム'),
+  equip: tx('Equipment', '装備'),
+  attachable: tx('Sub skills', 'サブスキル'),
+  unit_exp: tx('Awakening', '覚醒'),
+  ticket: tx('Tickets', 'チケット'),
+  point: tx('Gold & crystals', 'ゴールド・クリスタル'),
+  charm: tx('Charms', 'チャーム'),
+  bom: tx('Divine Beasts', '獣神'),
+  lootbox: tx('Boxes', 'ボックス'),
+  selectbox: tx('Boxes', 'ボックス'),
 };
-export const itemKind = (it: ShopItem) => ITEM_KIND[it.items?.[0]?.[0] ?? ''] ?? 'Other';
+export const itemKind = (it: ShopItem) => ITEM_KIND[it.items?.[0]?.[0] ?? ''] ?? tx('Other', 'その他');

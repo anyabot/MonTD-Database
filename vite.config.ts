@@ -2,12 +2,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import { settingsInitScript } from '@altterisk/game-hub';
+import { languageInitScript, settingsInitScript } from '@altterisk/game-hub';
+import { LANG_CONFIG } from './src/i18n';
 
 // before the first paint: motion, internal ids and high contrast from Settings
 const settingsInit = () => ({
   name: 'settings-init',
-  transformIndexHtml: () => [{ tag: 'script', children: settingsInitScript, injectTo: 'head' as const }],
+  transformIndexHtml: () => [
+    { tag: 'script', children: languageInitScript(LANG_CONFIG), injectTo: 'head' as const },
+    { tag: 'script', children: settingsInitScript, injectTo: 'head' as const },
+  ],
 });
 
 // Art (several GB) stays out of public/ so builds never ship it: in dev, art/ is served at /img, /spine and /voice;

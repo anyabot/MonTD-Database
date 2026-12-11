@@ -5,6 +5,7 @@ import { STAGE_CATEGORY, img, useEffectNames, useEnemies, useStages, useTalents 
 import { EnemyCard, enemyTags } from '../enemyParts';
 import { NOT_FOUND_META } from '../meta';
 import { usePageMeta } from '../usePageMeta';
+import { HUB, tn, tx } from '../i18n';
 
 const renderLink = routerLinks(Link, 'to');
 const fmt = (n: number) => n.toLocaleString();
@@ -19,7 +20,7 @@ export default function EnemyDetail() {
   const e = enemies?.[id ?? ''];
   usePageMeta(!enemies ? null : !e ? NOT_FOUND_META : {
     title: e.name,
-    description: `${e.name}: Monster Musume TD enemy — stats, resistances, abilities and the stages it appears in.`,
+    description: tx(`${e.name}: Monster Musume TD enemy — stats, resistances, abilities and the stages it appears in.`, `${e.name}：モンスター娘TDの敵。ステータス、耐性、アビリティ、出現ステージ。`),
   });
   const appears = useMemo(() => {
     if (!e || !stages) return [];
@@ -31,12 +32,13 @@ export default function EnemyDetail() {
   }, [e, stages, id]);
   const variants = useMemo(() => Object.entries(enemies ?? {}).filter(([k, x]) => k !== id && e && x.name === e.name), [enemies, e, id]);
 
-  if (!enemies) return <LoadState loading={loading} error={error} />;
+  if (!enemies) return <LoadState loading={loading} error={error} labels={HUB.load} />;
   if (!e) {
     return (
       <>
-        <h1 className="montd-visually-hidden">Enemy not found</h1>
-        <EmptyState title="Enemy not found" hint={`No enemy with ID ${id}.`} action={<Link className="hub-btn" to="/enemies">All enemies</Link>} />
+        <h1 className="montd-visually-hidden">{tx('Enemy not found', '敵が見つかりません')}</h1>
+        <EmptyState title={tx('Enemy not found', '敵が見つかりません')} hint={tx(`No enemy with ID ${id}.`, `ID ${id} の敵はいません。`)}
+          action={<Link className="hub-btn" to="/enemies">{tx('All enemies', '敵一覧')}</Link>} />
       </>
     );
   }
@@ -45,7 +47,7 @@ export default function EnemyDetail() {
 
   return (
     <>
-      <Breadcrumbs items={[{ label: 'Enemies', href: '/enemies' }, { label: e.name }]} renderLink={renderLink} />
+      <Breadcrumbs items={[{ label: tx('Enemies', '敵'), href: '/enemies' }, { label: e.name }]} renderLink={renderLink} />
       <PageHeader
         art={<img src={img.char(e.icon, 0)} alt="" width={96} height={96} />}
         title={e.name}
@@ -54,32 +56,32 @@ export default function EnemyDetail() {
         meta={(
           <MetaChips>
             {enemyTags(e, names ?? undefined).map((t) => <MetaChip key={t} value={t} />)}
-            <MetaChip label="Stages" value={appears.length} />
+            <MetaChip label={tx('Stages', 'ステージ')} value={appears.length} />
           </MetaChips>
         )}
       />
       <div className="montd-stack">
-        {e.text && <Panel title="Description"><p className="montd-ttext">{e.text}</p></Panel>}
-        <Panel title="Stats" note="Base values (100% strength). A stage scales HP and attack by its enemy strength.">
+        {e.text && <Panel title={tx('Description', '説明')}><p className="montd-ttext">{e.text}</p></Panel>}
+        <Panel title={tx('Stats', 'ステータス')} note={tx('Base values (100% strength). A stage scales HP and attack by its enemy strength.', '基本値（強さ100%）。ステージごとに敵の強さでHPと攻撃力が変わります。')}>
           <EnemyCard id={Number(id)} e={e} rev={100} names={names ?? undefined} talents={talents ?? undefined} helpOpen />
         </Panel>
-        <Panel title="Appears in" note={`${appears.length} stages, grouped by kind. HP and attack at each stage's strength.`}>
-          {!appears.length && <p className="montd-muted">Not placed in any stage.</p>}
+        <Panel title={tx('Appears in', '出現ステージ')} note={tx(`${appears.length} stages, grouped by kind. HP and attack at each stage's strength.`, `${appears.length}ステージ（種類別）。HPと攻撃力は各ステージの強さで表示。`)}>
+          {!appears.length && <p className="montd-muted">{tx('Not placed in any stage.', 'どのステージにも配置されていません。')}</p>}
           {[...byCat].map(([cat, list]) => (
             <section key={cat} className="montd-appears">
-              <h3 className="montd-subhead">{STAGE_CATEGORY[cat] ?? `Kind ${cat}`} <span className="montd-muted">({list.length})</span></h3>
+              <h3 className="montd-subhead">{STAGE_CATEGORY[cat] ?? `${tx('Kind', '種類')} ${cat}`} <span className="montd-muted">({list.length})</span></h3>
               <div className="hub-table-wrap">
                 <table className="hub-table hub-table--stack">
-                  <thead><tr><th scope="col">Stage</th><th scope="col">Count</th><th scope="col">Strength</th><th scope="col">HP</th><th scope="col">Attack</th></tr></thead>
+                  <thead><tr><th scope="col">{tx('Stage', 'ステージ')}</th><th scope="col">{tx('Count', '数')}</th><th scope="col">{tx('Strength', '強さ')}</th><th scope="col">HP</th><th scope="col">{tx('Attack', '攻撃力')}</th></tr></thead>
                   <tbody>
                     {list.map(({ s, count, boss }) => (
                       <tr key={s.id}>
-                        <td data-label="Stage" className="montd-cell-name"><Link to={`/stages/${s.id}?tab=enemies`}>{s.name}</Link>
-                          {boss && <span className="hub-badge hub-badge--accent montd-ml">Boss</span>}</td>
-                        <td data-label="Count">{count || '—'}</td>
-                        <td data-label="Strength">{s.rev}%</td>
+                        <td data-label={tx('Stage', 'ステージ')} className="montd-cell-name"><Link to={`/stages/${s.id}?tab=enemies`}>{s.name}</Link>
+                          {boss && <span className="hub-badge hub-badge--accent montd-ml">{tx('Boss', 'ボス')}</span>}</td>
+                        <td data-label={tx('Count', '数')}>{count || '—'}</td>
+                        <td data-label={tx('Strength', '強さ')}>{s.rev}%</td>
                         <td data-label="HP">{fmt(Math.trunc(e.life * s.rev / 100))}</td>
-                        <td data-label="Attack">{fmt(Math.trunc(e.power * s.rev / 100))}</td>
+                        <td data-label={tx('Attack', '攻撃力')}>{fmt(Math.trunc(e.power * s.rev / 100))}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -89,12 +91,12 @@ export default function EnemyDetail() {
           ))}
         </Panel>
         {variants.length > 0 && (
-          <Panel title="Same name, other versions" note="Enemies with this name but their own stats or abilities.">
+          <Panel title={tx('Same name, other versions', '同名の別バージョン')} note={tx('Enemies with this name but their own stats or abilities.', '同じ名前で、ステータスやアビリティが異なる敵。')}>
             <ul className="montd-versions">
               {variants.map(([vid, v]) => (
                 <li key={vid}>
                   <Link to={`/enemies/${vid}`} className="montd-inline-icon"><img src={img.char(v.icon, 0, true)} alt="" loading="lazy" />{v.name} <span className="hub-id">#{vid}</span></Link>
-                  <span className="montd-muted"> HP {fmt(v.life)} · ATK {fmt(v.power)} · {v.stages?.length ?? 0} stages</span>
+                  <span className="montd-muted"> HP {fmt(v.life)} · {tx('ATK', '攻撃')} {fmt(v.power)} · {tn(v.stages?.length ?? 0, 'stage', 'stages', 'ステージ')}</span>
                 </li>
               ))}
             </ul>
