@@ -35,6 +35,7 @@ const FIELDS: Record<string, (d: Any, tl: Tl) => void> = {
   missions: (d, tl) => { for (const m of d) m[2] = tl(m[2]); },
   characters: (d, tl) => { for (const c of d) { c.text = tl(c.text); c.awakeBonus = tl(c.awakeBonus); } },
   beasts: (d, tl) => { for (const b of d.beasts) b.text = tl(b.text); },
+  storyart: (d, tl) => { for (const e of d) { e.namesJa = e.names; e.names = e.names.map(tl); } },
   // chapter stays (stories are grouped and matched by it); chapterEn is shown
   'story/index': (d, tl) => { for (const e of d) { e.title = tl(e.title); e.group = tl(e.group); e.sub = tl(e.sub); if (e.chapter) e.chapterEn = tl(e.chapter); } },
   // the Japanese maps (tribe, element, trait, jobSystem) stay: code finds ids by them; their English maps get filled

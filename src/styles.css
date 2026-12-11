@@ -256,10 +256,12 @@
 .montd-gallery__item:hover, .montd-gallery__item:focus-visible { border-color: var(--hub-accent-line); }
 .montd-gallery__item img { width: 100%; height: 180px; object-fit: contain; border-radius: var(--hub-radius-sm); }
 .montd-gallery__item--wide { grid-column: span 2; }
+.montd-gallery__item--tall img { height: 300px; }
 .montd-gallery__label { font-size: 0.8rem; }
 @media (max-width: 30em) {
   .montd-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .montd-gallery__item img { height: 140px; }
+  .montd-gallery__item--tall img { height: 220px; }
 }
 
 /* ---- card grid (event missions): banner on top, name and period under it */

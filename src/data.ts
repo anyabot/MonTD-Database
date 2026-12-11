@@ -229,6 +229,8 @@ export const img = {
   announce: (id: number) => artUrl(`/img/announce/${id}.webp`),
   event: (id: number, file: string) => artUrl(`/img/event/${id}/${file}.webp`),
   gacha: (file: string) => artUrl(`/img/gacha/${file}.webp`),
+  /** a story pose's still (default expression); small = the 480px thumbnail */
+  pose: (base: string, small = false) => artUrl(`/img/pose/${base}${small ? '_s' : ''}.webp`),
   voice: (name: string) => artUrl(`/voice/${name}.mp3`),
 };
 
@@ -436,6 +438,8 @@ export const useEnemyHelp = () => useData<Record<string, { title: string; parts:
 export const useEnemies = () => useData<Record<string, Enemy>>('enemies');
 export const useStageMap = (id: number | undefined) => useData<StageMap>(id ? `maps/${id}` : null);
 export const useShops = () => useData<Shop[]>('shops');
+/** Story standing art: every pose the story's character table uses, with the names it is shown under. */
+export const useStoryArt = () => useData<{ base: string; res: number; names: string[]; namesJa?: string[]; file: string; still?: number }[]>('storyart');
 export const useBeasts = () => useData<{ beasts: Beast[]; levelBuffs: BeastBuff[]; countBuffs: BeastBuff[] }>('beasts');
 /** "<kind>:<key>" -> [name, icon url | null] */
 export const useWallets = () => useData<Record<string, [string, string | null]>>('wallets');
