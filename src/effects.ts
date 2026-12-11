@@ -40,7 +40,9 @@ export interface EffectNames {
   status?: Record<string, NestedFx>;
   field?: Record<string, NestedFx>;
   curse?: Record<string, NestedFx>;
-  dfield?: Record<string, { activeTime: number; damageDuration: number; damageRate: number; damageFixed: number; hitType: number }>;
+  dfield?: Record<string, { activeTime: number; damageDuration: number; damageRate: number; damageFixed: number; hitType: number; ability?: NestedFx }>;
+  /** missile id -> the damage fields it leaves where it lands */
+  missileField?: Record<string, number[]>;
   token?: Record<string, string>;
   skillName?: Record<string, string>;
   /** the effects a weather brings (a ChangeWeather's 2nd value) */
@@ -107,7 +109,7 @@ const HIDDEN_ACTION = new Set([
   'SpecialRange', 'PlusEnemyGeneralCounter', 'MinusEnemyGeneralCounter', 'PlusPrivateGeneralCounter',
   'MinusPrivateGeneralCounter', 'ResetEnemyGeneralCounter', 'ResetPrivateGeneralCounter', 'ResetGeneralCounter',
   'ChangeAttackMotionSkill', 'ChangeWaitMotionSkill', 'ChangeAttackMotionSkillIfAttacking', 'ChangeWaitMotionSkillIfWaiting',
-  'ChangeMoveMotionSkillIfMoving', 'ChangeHP', 'ExternalParam', 'ChangeEnemyScoreMultiplier', 'AddTalentLottery',
+  'ChangeMoveMotionSkillIfMoving', 'ExternalParam', 'ChangeEnemyScoreMultiplier', 'AddTalentLottery',
   'ResetAttackCount', 'ChangeBgm', 'PlayEffectByPosition', 'SummonPlayModeChange', 'TempDisablePenetrationAttackStart',
   'TempDisablePenetrationAttackEnd', 'StartFeverMode', 'SkillTimeExtensionReset',
 ]);
@@ -265,6 +267,13 @@ const BASIS: Record<number, string> = {
 const BASIS_OWNER: Record<number, string> = { 10046: "the target's ", 10020: 'own ' };
 export interface BuffExtra { basis?: number; ticks?: number | null; ofTarget?: boolean; owner?: number }
 
+/** A damage field: its damage, and what standing in it does (the field's own abilities). */
+function fieldText(f: NonNullable<EffectNames['dfield']>[string], names: EffectNames, depth: number): string {
+  const dmg = f.damageFixed ? `${f.damageFixed} damage` : `${f.damageRate}% of attack`;
+  const inner = f.ability ? nestedText(f.ability, names, depth) : '';
+  return `Damage field: ${dmg}${hit(f.hitType)} every ${sec(f.damageDuration)} for ${sec(f.activeTime)}${inner ? `; ${inner}` : ''}`;
+}
+
 /** A missile's splash in words: blastRange is a radius set like attack range; Rect and Laser add a breadth. */
 export function splashText(m: [number, number, number, number] | undefined): string | null {
   if (!m) return null;
@@ -362,6 +371,7 @@ function actionText(name: string, p: (i: number) => number | null, names: Effect
       return `Curse (${[b !== null ? `${b}% chance` : '', t ? sec(t) : ''].filter(Boolean).join(', ')})${curse ? `: ${curse}` : ''}`;
     }
     case 'DamageUp': return `Damage dealt ${x100(a)}`;
+    case 'HealUp': return `Healing done ${x100(a)}`;
     case 'DamageCut': return `Damage taken ${x100(a)}`;
     case 'HealCut': return `Healing received ${x100(a)}`;
     case 'DamageDrain': return `Drain ${a}% of damage dealt`;
@@ -383,8 +393,7 @@ function actionText(name: string, p: (i: number) => number | null, names: Effect
     case 'DirectAttackPower': case 'DirectAttackPowerEnableAttacker': return b === 4 ? `Heal ${a}% of attack` : `Damage equal to ${a}% of attack${hit(b)}`;
     case 'DirectAttackActual': return b === 4 ? `Heal ${a}` : a >= LASTS_FOREVER / 10 ? 'Defeated instantly' : `${a} damage${hit(b)}`;
     case 'DirectAttackActualIgnoreAbility': return a >= LASTS_FOREVER / 10 ? 'Defeated instantly' : `${a} damage${hit(b)}, ignores abilities`;
-    // the healer's own stats (TalentActionDirectHeal.CalcValue reads the owner); some texts write the amount as a
-    // multiplier ([hp,[MAG,..]] shows 100 as "HP×2"), but the heal is value% of it
+    // the healer's own stats (TalentActionDirectHeal.CalcValue reads the owner)
     case 'DirectHeal': return b === 1 ? `Heal ${a}% of own max HP` : b === 2 ? `Heal ${a}% of own attack` : `Heal ${a}`;
     case 'FixedHeal': return `Healing received fixed at ${a}`;
     case 'AttackRateHeal': return `Heals ${a}% of max HP on attack${b !== null && b < 100 ? ` (${b}% chance)` : ''}`;
@@ -424,13 +433,14 @@ function actionText(name: string, p: (i: number) => number | null, names: Effect
       return `Indomitable: at 0 HP recovers over ${sec(a)} instead of dying${times}`;
     }
     case 'Immortal': return 'HP does not drop below 1';
+    // ChangeHP [HP %]: sets HP to that share (0 = defeated); the trigger says when ("HP <= 10%", not on bosses)
+    case 'ChangeHP': return a === 0 ? 'Defeated instantly' : `HP set to ${a}%`;
     case 'Revival': return `Revives ${b && b > 1 ? `${b} times` : 'once'} at ${a}% HP`;
     case 'AddClassActionPoint': return `ACT gauge +${a}%`;
     case 'DamageField': {
       const f = names.dfield?.[a];
       if (!f) return 'Creates a damage field';
-      const dmg = f.damageFixed ? `${f.damageFixed} damage` : `${f.damageRate}% of attack`;
-      return `Damage field: ${dmg}${hit(f.hitType)} every ${sec(f.damageDuration)} for ${sec(f.activeTime)}`;
+      return fieldText(f, names, depth);
     }
     case 'BuffField': {
       const inner = nestedText(names.field?.[a], names, depth);
@@ -538,7 +548,11 @@ export function effectsOf(talents: TalentParams, fx: Fx[] | undefined, names: Ef
     if (id <= 500 && names.buff[id] === 'MissileFixed') {
       // a changed missile matters when it splashes (攻撃範囲が拡大 / 範囲攻撃になる); a single-target one is only a look
       const splash = splashText(names.missile?.[p(0) ?? 0]);
-      text = splash ? `Attack splashes: ${splash}` : null;
+      // and a missile that leaves a damage field where it lands (疾風ノ輪舞: 30% of attack, defense -10, slowed)
+      const fields = (names.missileField?.[p(0) ?? 0] ?? []).map((id) => names.dfield?.[id]).filter((f) => !!f)
+        .map((f) => fieldText(f!, names, 0));
+      text = [splash ? `Attack splashes: ${splash}` : '', ...fields.map((f) => `Landing leaves a ${f[0].toLowerCase()}${f.slice(1)}`)]
+        .filter(Boolean).join('; ') || null;
     } else if (id <= 500) {
       const basis = talents[i]?.[0]?.[2];
       text = names.buff[id] ? buffText(names.buff[id], p(0) ?? 0, {
@@ -629,6 +643,7 @@ function mergeElements(lines: EffectLine[], names: EffectNames): EffectLine[] {
  *  become one line listing the alternatives ("6+ Fire / Water units"). */
 function mergeAlternatives(lines: EffectLine[]): EffectLine[] {
   const out: EffectLine[] = [];
+  const stacks = new Map<EffectLine, number>();
   for (const line of lines) {
     const parts = (line.when ?? '').split(', ');
     const twin = out.find((o) => {
@@ -647,6 +662,15 @@ function mergeAlternatives(lines: EffectLine[]): EffectLine[] {
     const mid = (w: string[]) => w.slice(pre, w.length - suf).join(' ');
     tp[i] = [...aw.slice(0, pre), `${mid(aw)} / ${mid(bw)}`, ...aw.slice(aw.length - suf)].join(' ');
     twin.when = tp.join(', ');
+    // count conditions ("≥1 Fire units in formation", "≥1 Water tiles") can all hold at once: the lines add up
+    if (/^>=? /.test(a) && /^>=? /.test(b)) stacks.set(twin, (stacks.get(twin) ?? 1) + 1);
+  }
+  for (const [line, n] of stacks) {
+    const m = /([-+]?)(\d+(?:\.\d+)?)(%?)/.exec(line.text);
+    if (!m || /×/.test(line.text)) continue;
+    const total = `${m[1]}${+(Number(m[2]) * n).toFixed(2)}${m[3]}`;
+    line.text = `${line.text} for each that holds (up to ${total})`;
+    line.key = line.text.replace(NUM, 'N');
   }
   return out;
 }

@@ -79,7 +79,9 @@ export interface TextPart {
 }
 
 /** One tag's content -> text; null when the tag cannot be read. */
-function tagValue(cmd: string, talents: TalentParams, rate: number, addRate: number, skill?: SkillDef): string | null {
+/** `ofStat`: the tag sits in a stat tag ([attack,[MAG,i,j]]), where the value is a share of that stat: MAG there is
+ *  value/100 (a 4/s regen reads "attack×0.04", a 100 heal "HP×1", as the effects compute them), not 1 + value/100. */
+function tagValue(cmd: string, talents: TalentParams, rate: number, addRate: number, skill?: SkillDef, ofStat = false): string | null {
   const parts = cmd.split(',').map((x) => x.trim());
   if (skill) {
     if (cmd === 'duration') return String(Math.trunc(lerp(skill.duration, rate) / FPS));
@@ -91,7 +93,7 @@ function tagValue(cmd: string, talents: TalentParams, rate: number, addRate: num
   const [kind, ti, pi] = parts;
   const v = talentValue(talents[Number(ti)], Number(pi), 0, rate, addRate);
   if (v === null) return null;
-  if (kind === 'MAG') return num(v / 100 + 1);
+  if (kind === 'MAG') return num(ofStat ? v / 100 : v / 100 + 1);
   if (kind === 'SEC') return num(v / FPS);
   return String(v);
 }
@@ -114,7 +116,7 @@ export function fillText(text: string, talents: TalentParams, level?: number, sk
     }
     const stat = /^(hp|attack|defense|mdefense),\[(.+)$/.exec(body);
     if (stat) {
-      const v = tagValue(stat[2], talents, rate, addRate, skill);
+      const v = tagValue(stat[2], talents, rate, addRate, skill, true);
       out.push({ text: v ? `${(JA.test(text) ? STAT_NAME : STAT_NAME_EN)[stat[1]]}×${v}` : m[0], value: !!v });
       continue;
     }

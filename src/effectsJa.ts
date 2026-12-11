@@ -18,7 +18,7 @@ const STAT: Record<string, string> = {
   'ACT gauge': 'ACTゲージ', 'Attack count': '攻撃回数', 'Block': 'ブロック数', 'Targets': '攻撃対象数', 'Move cost': '移動コスト',
   'Damage over time': '継続ダメージ', 'Aggro': '狙われやすさ', 'Ranged aggro': '遠距離攻撃の狙われやすさ', 'Reflect rate': '反射率',
   'Skill duration': 'スキル効果時間', 'Skill wait': 'スキル再使用時間', 'First skill wait': '初回スキル待機時間', 'Redeploy wait': '再配置時間',
-  'Retreat refund': '撤退時のコスト返還', 'Token stock': 'トークン所持数', 'Life': 'ライフ', 'Damage dealt': '与ダメージ',
+  'Retreat refund': '撤退時のコスト返還', 'Token stock': 'トークン所持数', 'Life': 'ライフ', 'Damage dealt': '与ダメージ', 'Healing done': '与える回復量',
   'Damage taken': '被ダメージ', 'Healing received': '被回復量', 'Poison damage': '毒ダメージ', 'Same-element tile bonus': '同属性マスボーナス',
   'Healing cap': '回復上限',
 };
@@ -92,6 +92,7 @@ const LINE: Rule[] = [
   r(String.raw`Damage field: (?:${N} damage|${N}% of attack) \((physical|magic|piercing)\) every ${N}s for ${N}s`, (_, d, p, h, e, t) =>
     `ダメージフィールド: ${d ? `${d}ダメージ` : `攻撃力の${p}%`}${hit(h)}を${sec(e)}ごと、${sec(t)}`),
   r('Defeated instantly', () => '即死'),
+  r(String.raw`HP set to ${N}%`, (_, v) => `HPを${v}%にする`),
   r(String.raw`Heal ${N}(?:% of (HP|max HP|own max HP|attack|own attack))?`, (_, v, of) => (of ? `${BASIS[of]}の${v}%回復` : `${v}回復`)),
   r(String.raw`Heals ${N}% of max HP on attack(?: \(${N}% chance\))?`, (_, v, c) => `攻撃時に最大HPの${v}%回復${c ? `（確率${c}%）` : ''}`),
   r(String.raw`Regenerates ${N}% of max HP per second`, (_, v) => `毎秒最大HPの${v}%回復`),
@@ -184,6 +185,11 @@ function item(s: string): string {
 }
 
 function effect(s: string): string | null {
+  // count conditions merged into one line add up: "Attack +3% for each that holds (up to +18%)"
+  const land = /^Landing leaves a damage field(.+)$/.exec(s);
+  if (land) { const e = effect(`Damage field${land[1]}`); return e ? `着弾地点に${e}` : null; }
+  const each = /^(.+) for each that holds \(up to (.+)\)$/.exec(s);
+  if (each) { const e = effect(each[1]); return e ? `${e}（条件ごと、最大${each[2]}）` : null; }
   // identical talents counted: ", 2 hits" / ", 3 times"
   const rep = /^(.+), (\d+) (hits|times)$/.exec(s);
   if (rep) { const e = effect(rep[1]); return e ? `${e}×${rep[2]}${rep[3] === 'hits' ? 'ヒット' : '回'}` : null; }
