@@ -60,6 +60,21 @@ export function ResistList({ e }: { e: Enemy }) {
   );
 }
 
+/** What each key of a target order puts first; aggro keys compare effects that raise or lower it. */
+const TARGET_KEY: Record<number, string> = {
+  [-2000]: tx('the unit blocking it', 'ブロックしているユニット'), [-4000]: tx('highest aggro', '狙われやすさが高い'),
+  [-4001]: tx('highest ranged aggro', '遠距離攻撃の狙われやすさが高い'), [-2]: tx('tokens', 'トークン'), [-1]: tx('units', 'ユニット'),
+  [-4]: tx('flying', '飛行'), [-1000]: tx('lowest HP %', 'HP割合が低い'), [-1001]: tx('highest current HP', '現在HPが高い'), [-1002]: tx('highest max HP', '最大HPが高い'),
+  3001: tx('nearest to the core', '拠点に近い'), [-3001]: tx('farthest from the core', '拠点から遠い'), [-4003]: tx('deployed last', '最後に配置'),
+};
+
+/** Who the enemy attacks first: each step only decides between units the steps before it leave equal. */
+function TargetOrder({ e, names }: { e: Enemy; names: EffectNames | undefined }) {
+  const keys = (names?.sort?.[e.sort ?? 0] ?? []).map((k) => TARGET_KEY[k]).filter(Boolean);
+  if (!keys.length) return null;
+  return <p className="montd-note"><strong>{tx('Picks targets by', '攻撃対象の優先順')}</strong>: {keys.join(' › ')}</p>;
+}
+
 /** One enemy of a stage: icon, name, how many spawn, stats at the stage's strength, resistances and abilities. */
 export function EnemyCard({ id, e, count, boss, rev, names, talents, helpOpen }: {
   id: number; e: Enemy; count?: number; boss?: boolean; rev: number; names: EffectNames | undefined; talents: Talents | undefined;
@@ -83,6 +98,7 @@ export function EnemyCard({ id, e, count, boss, rev, names, talents, helpOpen }:
           {enemyStats(e, rev).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
         </dl>
         <ResistList e={e} />
+        {helpOpen && <TargetOrder e={e} names={names} />}
       </div>
       {((talents && !!e.abilities?.length) || e.help) && (
         <div className="montd-enemy__side">

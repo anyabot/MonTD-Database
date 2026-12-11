@@ -194,7 +194,7 @@ function place(s: string): string {
   const up = /^up to (\d+) targets in its range$/.exec(s);
   if (up) return `範囲内の最大${up[1]}体`;
   return ({
-    'its target': '攻撃対象', "its target's position": '攻撃対象の位置', 'the area in front of it': '前方の範囲', 'the area around it': '周囲の範囲',
+    'its first target at any range': '最優先の対象（射程無視）', 'the position of its first target at any range': '最優先の対象の位置（射程無視）', 'the area in front of it': '前方の範囲', 'the area around it': '周囲の範囲',
     'a fixed spot on the map': 'マップの決まった位置', 'everyone in its range': '範囲内の全員', 'one target in its range': '範囲内の1体', 'its range': '射程内',
     'everyone on the map': 'マップ全体', 'a line across the map': '直線上',
   } as Record<string, string>)[s] ?? s;

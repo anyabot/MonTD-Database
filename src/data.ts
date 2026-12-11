@@ -352,6 +352,8 @@ export interface Enemy {
   /** damage type: 1 physical, 2 magic, 3 piercing, 4 heal */
   hit?: number;
   targets?: number;
+  /** how it orders its targets (effectnames.sort) */
+  sort?: number;
   /** attack interval (frames) and attack speed % */
   interval?: number;
   aspeed?: number;

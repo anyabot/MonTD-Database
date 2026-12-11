@@ -236,7 +236,6 @@
 .montd-good__price { font-weight: 700; }
 .montd-good__price img, .montd-good__price .montd-wallet-none { width: 20px; height: 20px; }
 .montd-good__limit { color: var(--hub-text-subtle); font-size: 12px; }
-}
 
 /* ---- buffs */
 

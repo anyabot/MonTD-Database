@@ -50,6 +50,8 @@ export interface EffectNames {
   /** ability id -> the options an AddTalentLottery rolls between */
   lottery?: Record<string, NestedFx>;
   special?: Record<string, SpecialAttack>;
+  /** how attacks order their targets: the keys in turn, negative = highest first */
+  sort?: Record<string, number[]>;
   /** enemy id -> name, for the forms enemies change into */
   form?: Record<string, string>;
   /** the effects a weather brings (a ChangeWeather's 2nd value) */
@@ -530,7 +532,8 @@ function specialText(id: number, names: EffectNames, depth: number): string | nu
   if (type === 10) return null; // sets a counter for its other effects
   const many = targets < 0 || targets >= 99;
   const at = ({
-    1: 'its target', 2: "its target's position", 3: offset ? 'the area in front of it' : 'the area around it', 4: 'a fixed spot on the map',
+    // aimed attacks look at every unit on the map, not only those in range, in the enemy's target order
+    1: 'its first target at any range', 2: 'the position of its first target at any range', 3: offset ? 'the area in front of it' : 'the area around it', 4: 'a fixed spot on the map',
     5: many ? 'everyone in its range' : targets > 1 ? `up to ${targets} targets in its range` : targets === 1 ? 'one target in its range' : 'its range', 6: 'everyone on the map', 7: 'a line across the map',
   } as Record<number, string>)[type];
   if (!at) return null;
