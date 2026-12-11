@@ -46,7 +46,7 @@ export async function loadPreview(key: string): Promise<Preview | null> {
 
 export function renderPreview({ c, n }: Preview) {
   const facts: [string, string][] = [];
-  if (c.rarity) facts.push(['Rarity', c.rarity]);
+  if (c.rarity) facts.push(['Rarity', n.rarity[c.rarity] ?? c.rarity]);
   if (c.element != null && n.element[c.element]) facts.push(['Element', n.elementEn?.[c.element] ?? n.element[c.element]]);
   if (c.class != null && n.class[c.class]) facts.push(['Class', n.class[c.class].en ?? n.class[c.class].name]);
   if (c.tribe) facts.push(['Species', c.tribeEn ?? c.tribe]);

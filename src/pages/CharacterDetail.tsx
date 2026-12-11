@@ -5,7 +5,7 @@ import {
   Breadcrumbs, EmptyState, VoiceLineList, useVolume, InfoBox, LoadState, MetaChip, MetaChips, PageHeader, Panel, TabPanel, UnitNeighbors, UrlTabs, routerLinks,
 } from '@altterisk/game-hub';
 import { sentence } from '@altterisk/game-hub/meta';
-import { displayName, img, jobIcon, seriesOf, useCharacters, useNames, useStoryIndex, useTalents } from '../data';
+import { displayName, img, rarityName, jobIcon, seriesOf, useCharacters, useNames, useStoryIndex, useTalents } from '../data';
 import { episodeTitle } from './Story';
 import { AbilityList, ClassAbilities, ClassChain, HowToGet, SkillCard, SkillPanel, StatCalculator, UniqueWeapon, chainOf } from '../unitParts';
 import { SpineView, type SpineEntry } from '../SpineView';
@@ -45,7 +45,7 @@ export default function CharacterDetail() {
     title: c.outfit ? `${name} (${c.outfit})` : name,
     description: sentence(
       `${name}${c.titleEn || c.title ? `, ${c.titleEn ?? c.title}` : ''}${c.outfit ? ` (${c.outfit})` : ''}, a Monster Musume TD character`,
-      [c.rarity, elementName, className, c.tribe].filter(Boolean).join(' · '),
+      [rarityName(c.rarity, names), elementName, className, c.tribe].filter(Boolean).join(' · '),
       c.skills?.length && talents ? `Skills: ${c.skills.map((x) => talents.skills[x.id]?.name).filter(Boolean).join(', ')}` : '',
     ),
     image: img.char(c.id),
@@ -87,7 +87,7 @@ export default function CharacterDetail() {
         id={<span className="hub-id">#{c.id}</span>}
         meta={(
           <MetaChips>
-            {c.rarity && <MetaChip label="Rarity" value={c.rarity} href={`/characters?rarity=${c.rarity}`} renderLink={renderLink} />}
+            {c.rarity && <MetaChip label="Rarity" value={rarityName(c.rarity, names)} href={`/characters?rarity=${c.rarity}`} renderLink={renderLink} />}
             {element && c.element != null && (
               <MetaChip label="Element" value={names?.elementEn[c.element] ?? element} icon={<img className="montd-chip-icon" src={img.type(c.element)} alt="" />}
                 href={`/characters?element=${c.element}`} renderLink={renderLink} />
@@ -219,7 +219,7 @@ export default function CharacterDetail() {
           className="montd-detail__side"
           rows={[
             ...(c.name ? [{ label: 'Name', value: c.kana ? `${c.name} (${c.kana})` : c.name }] : []),
-            ...(c.rarity ? [{ label: 'Rarity', value: `${c.rarity} · ${names?.rarity[c.rarity] ?? ''}` }] : []),
+            ...(c.rarity ? [{ label: 'Rarity', value: rarityName(c.rarity, names) }] : []),
             ...(element && c.element != null ? [{ label: 'Element', value: `${names?.elementEn[c.element] ?? element} · ${element}` }] : []),
             ...(cls ? [{ label: 'Class', value: cls.en ? `${cls.en} · ${cls.name}` : cls.name }] : []),
             ...(weapon ? [{

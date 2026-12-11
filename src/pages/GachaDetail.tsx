@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Breadcrumbs, EmptyState, LoadState, MetaChip, MetaChips, Panel, UnitGrid, UnitTile, routerLinks } from '@altterisk/game-hub';
 import { TimeLeft } from '@altterisk/game-hub/time';
-import { RARITIES, RARITY_TIER, displayName, img, useCharacters, useGachas, useShops, useWallets, type Character } from '../data';
+import { RARITIES, RARITY_TIER, displayName, img, rarityName, useCharacters, useGachas, useNames, useShops, useWallets, type Character } from '../data';
 import { KIND_LABEL, PAY_LABEL, RULES, SURE_LABEL, drawLabel, kindOf, limitLabel, payOf } from '../gachaInfo';
 import { WalletIcon, walletOf } from '../rewards';
 import { NOT_FOUND_META } from '../meta';
@@ -25,6 +25,7 @@ export default function GachaDetail() {
     title: g.title,
     description: `${g.title}: Monster Musume TD gacha — period, prices, guarantees, featured characters and line-up.`,
   });
+  const { data: names } = useNames();
   const byId = useMemo(() => new Map((chars ?? []).map((c) => [c.id, c])), [chars]);
   // the line-up by rarity, highest first
   const byRarity = useMemo(() => {
@@ -125,7 +126,7 @@ export default function GachaDetail() {
       <Panel title="Line-up" note={`${g.units?.length ?? 0} characters · rates are set by the server and are not in the game files`}>
         {byRarity.map(([r, list]) => (
           <section key={r} className="montd-lineup">
-            <h3 className="montd-lineup__head">{r || 'Other'} <span className="montd-muted">{list.length}</span></h3>
+            <h3 className="montd-lineup__head">{rarityName(r, names) || 'Other'} <span className="montd-muted">{list.length}</span></h3>
             <UnitGrid density="icon">{list.map((c) => tile(c))}</UnitGrid>
           </section>
         ))}

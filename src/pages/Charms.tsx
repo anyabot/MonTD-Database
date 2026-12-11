@@ -27,7 +27,7 @@ export default function Charms() {
                   <img src={img.charm(c.icon)} alt="" width={64} height={64} loading="lazy" />
                   <div>
                     <strong>{c.name}</strong> <span className="hub-id">#{c.id}</span>
-                    <div className="montd-muted">{[...new Set([c.rarityEn || c.rarity, c.rarityName])].join(' · ')}</div>
+                    <div className="montd-muted">{c.rarityName || c.rarityEn || c.rarity}</div>
                   </div>
                 </li>
               ))}

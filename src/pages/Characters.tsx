@@ -7,7 +7,7 @@ import {
 import { paginate } from '@altterisk/game-hub/filters';
 import { releasedWithin, useNow } from '@altterisk/game-hub/time';
 import {
-  RARITIES, RARITY_TIER, byRelease, displayName, img, jobIcon, seriesOf, useCharacters, useNames, type Character, type Names,
+  RARITIES, RARITY_TIER, byRelease, rarityName, displayName, img, jobIcon, seriesOf, useCharacters, useNames, type Character, type Names,
 } from '../data';
 import { useTalents } from '../data';
 import { useBuffRows } from '../buffRows';
@@ -194,7 +194,7 @@ export default function Characters() {
         <FilterRow label="Rarity">
           {[...RARITIES].reverse().map((r) => (
             <FilterChip key={r} active={rarity.includes(r)} onClick={() => toggle('rarity', rarity, r)}
-              count={count((c) => c.rarity === r)}>{r}</FilterChip>
+              count={count((c) => c.rarity === r)}>{rarityName(r, names)}</FilterChip>
           ))}
         </FilterRow>
         <FilterRow label="Element">
@@ -207,7 +207,7 @@ export default function Characters() {
         </FilterRow>
       </FilterPanel>
       <ListToolbar
-        search={<SearchBox value={q} onChange={(v) => set('q', v || null)} placeholder="Name, or a query: r:SSR e:火 buff:attack>=50" label="Search characters" />}
+        search={<SearchBox value={q} onChange={(v) => set('q', v || null)} placeholder="Name, or a query: r:legend e:fire buff:attack>=50" label="Search characters" />}
         count={`${shown.length} ${show === 'outfits' ? 'outfits' : show === 'all' ? 'entries' : 'characters'}`}
         sort={(
           <select className="hub-input montd-sort" aria-label="Sort" value={sort} onChange={(e) => set('sort', e.target.value === 'id' ? null : e.target.value)}>
@@ -242,7 +242,7 @@ export default function Characters() {
             start={c.element != null ? <img className="montd-tile-icon" src={img.type(c.element)} alt={names?.elementEn[c.element] ?? ''} /> : undefined}
             badges={(c.rarity || HAS.some(([, , t]) => t(c))) ? (
               <>
-                {c.rarity && <span className="hub-badge">{c.rarity}</span>}
+                {c.rarity && <span className="hub-badge">{rarityName(c.rarity, names)}</span>}
                 {HAS.filter(([, , t]) => t(c)).map(([k, l]) => <span key={k} className="hub-badge hub-badge--accent">{l}</span>)}
               </>
             ) : undefined}

@@ -134,6 +134,10 @@ export interface SubSkill {
   sources?: string[];
 }
 
+/** A rarity as the game names it (SSR -> Legend, SR1 -> Epic); the codes stay in URLs and queries. */
+export const rarityName = (code: string | undefined, names: Pick<Names, 'rarity' | 'subRarity'> | undefined) =>
+  (code ? names?.rarity[code] ?? names?.subRarity[code] ?? code : '');
+
 /** Rarity order, lowest first (the game's idName values). */
 export const RARITIES = ['R', 'HR', 'SR', 'SSR'];
 

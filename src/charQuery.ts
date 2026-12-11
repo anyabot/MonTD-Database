@@ -62,7 +62,7 @@ export function charQuerySpec(data: CharQueryData): QuerySpec<Character> {
   });
   return {
     fields: {
-      r: queryOptionField('rarity', () => RARITIES.map((x) => ({ value: x, label: x, names: [x] })), (c) => (c.rarity ? [c.rarity] : [])),
+      r: queryOptionField('rarity', () => RARITIES.map((x) => ({ value: x, label: n?.rarity[x] ?? x, names: [x, n?.rarity[x] ?? x] })), (c) => (c.rarity ? [c.rarity] : [])),
       e: queryOptionField('element', opt(elementsEn, (k) => elements.find(([x]) => x === k)?.[1] ?? ''), (c) => (c.element != null ? [String(c.element)] : [])),
       c: queryOptionField('class', opt(classes, jp(n?.class)), chainOf),
       w: queryOptionField('weapon', opt(weapons, jp(n?.weapon)), (c) => (c.weapon != null ? [String(c.weapon)] : [])),
@@ -95,7 +95,7 @@ export const compileCharQuery = (q: string, data: CharQueryData) => compileQuery
 
 export const CHAR_QUERY_ROWS: QuerySyntaxRow[] = [
   { code: 'rin  リン  10006', text: 'name (English or Japanese), title or ID' },
-  { code: 'r:SSR  r:SR', text: 'rarity' },
+  { code: 'r:legend  r:epic', text: 'rarity' },
   { code: 'e:fire  e:水', text: 'element' },
   { code: 'c:healer  w:spear', text: 'class (any rank of the chain) or weapon' },
   { code: 't:slime  trait:demi', text: 'species or trait' },
@@ -103,6 +103,6 @@ export const CHAR_QUERY_ROWS: QuerySyntaxRow[] = [
   { code: 'skill:スタン', text: 'words in a skill name or text' },
   { code: 'buff:attack>=50  buff:"damage taken"', text: 'gives an effect (see the Buffs page for names)' },
   { code: 'is:ex2  is:uw  is:outfit', text: 'has EX skill II, exclusive equipment; is an outfit' },
-  { code: '-e:dark  r:SSR or r:SR', text: 'leave out with -, either with or' },
+  { code: '-e:dark  r:legend or r:epic', text: 'leave out with -, either with or' },
 ];
-export const CHAR_QUERY_EXAMPLES = ['r:SSR buff:"damage taken"', 'e:water c:healer', 'buff:attack>=100', 'cost<=10 is:uw'];
+export const CHAR_QUERY_EXAMPLES = ['r:legend buff:"damage taken"', 'e:water c:healer', 'buff:attack>=100', 'cost<=10 is:uw'];

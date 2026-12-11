@@ -31,7 +31,7 @@ export default function Source() {
       <Breadcrumbs items={[{ label: kind === 'equip' ? 'Equipment' : 'Rewards', href: kind === 'equip' ? '/equipment' : '/stages' }, { label: w.name }]} renderLink={renderLink} />
       <PageHeader art={<span className="montd-get-art"><WalletIcon src={w.icon} /></span>} title={w.name} id={<span className="hub-id">{kind}:{key}</span>} />
       {equip && (
-        <Panel title="Equipment" note={`${equip.rarity}${equip.maxLevel > 1 ? ` · max level ${equip.maxLevel}` : ''}`}>
+        <Panel title="Equipment" note={`${names?.subRarity[equip.rarity] ?? equip.rarity}${equip.maxLevel > 1 ? ` · max level ${equip.maxLevel}` : ''}`}>
           {equip.text && <p className="montd-ttext montd-muted">{equip.text}</p>}
           <StatRows columns={2} rows={Object.entries(equip.stats).map(([k, [a, b]]) => ({ label: STAT[k] ?? k, value: a === b ? `+${a}` : `+${a} → +${b}` }))} />
         </Panel>
