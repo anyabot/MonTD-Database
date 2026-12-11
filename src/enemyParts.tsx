@@ -103,7 +103,7 @@ export function EnemyHelp({ id, open }: { id: number; open?: boolean }) {
       <summary>{h.title || 'Battle hint'} <span className="montd-muted">(in-game text)</span></summary>
       {h.parts.map(([kind, v], i) => (kind === 'img'
         ? <img key={i} src={artUrl(v)} alt="" loading="lazy" />
-        : <p key={i} className="montd-ttext" lang="ja">{v}</p>))}
+        : <p key={i} className="montd-ttext">{v}</p>))}
     </details>
   );
 }

@@ -282,6 +282,29 @@ export interface Stage {
   map?: number;
   /** time limit in battle frames (30 a second) */
   limit?: number;
+  /** battle hints (help window ids, enemyhelp.json) the stage opens during the battle, in order */
+  hints?: number[];
+  /** mid-battle events: [weather, id, frames] / [beast, bom card] / [flyban] / [nocost] / [hidepoint, point] */
+  events?: (string | number)[][];
+  /** units the stage gives: placed at the start, guest members, added to standby mid-battle */
+  units?: StageUnit[];
+}
+
+export interface StageUnit {
+  card: number;
+  kind: 'placed' | 'guest' | 'standby';
+  lv?: number;
+  /** deploy point it starts on */
+  point?: number;
+  /** cannot be moved */
+  fixed?: number;
+  token?: number;
+  /** life lost if it is defeated */
+  core?: number;
+  /** NPC-only cards (no character page): the card's own name and title */
+  name?: string;
+  nameJa?: string;
+  nick?: string;
 }
 
 export interface Enemy {

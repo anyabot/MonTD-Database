@@ -265,6 +265,13 @@ function buffText(name: string, v: number, extra: BuffExtra = {}): string | null
   }
   const m = /^(\w+?)(Rate|Actual|Fixed)(Plus|Minus)?$/.exec(name);
   if (!m) return `${humanize(name)} ${v}`;
+  // regeneration ticks every second (1秒ごとに / 毎秒 in every text); a flat amount can be a share of the giver's
+  // attack (2: 回復量は基本攻撃力に依存, 12: 自身の攻撃力20%分) or HP (1: 自身の基本HP5%分)
+  if (m[1] === 'Regenerate' && m[3] !== 'Minus') {
+    if (m[2] === 'Rate') return `Regenerates ${v}% of max HP per second`;
+    const of = ({ 1: 'max HP', 2: 'base attack', 12: 'attack' } as Record<number, string>)[extra.basis ?? 0];
+    return of ? `Regenerates HP equal to ${v}% of ${of} per second` : `Regenerates ${v} HP per second`;
+  }
   const stat = STAT[m[1]] ?? humanize(m[1]);
   const sign = m[3] === 'Minus' ? '-' : '+';
   if (m[2] === 'Rate') return `${stat} ${sign}${v}%`;

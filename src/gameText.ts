@@ -21,10 +21,17 @@ const FIELDS: Record<string, (d: Any, tl: Tl) => void> = {
   shops: (d, tl) => { for (const s of d) { s.nameJa = s.name; s.name = tl(s.name); for (const it of s.items) it.name = tl(it.name); } },
   events: (d, tl) => { for (const e of d) e.name = tl(e.name); },
   gachas: (d, tl) => { for (const g of d) { g.titleJa = g.title; g.title = tl(g.title); } },
-  stages: (d, tl) => { for (const s of d) { s.name = tl(s.name); s.text = tl(s.text); } },
+  stages: (d, tl) => {
+    for (const s of d) {
+      s.name = tl(s.name); s.text = tl(s.text);
+      for (const u of s.units ?? []) { if (u.name) { u.nameJa = u.name; u.name = tl(u.name); } if (u.nick) u.nick = tl(u.nick); }
+    }
+  },
   enemies: (d, tl) => { for (const k in d) { d[k].nameJa = d[k].name; d[k].name = tl(d[k].name); d[k].nick = tl(d[k].nick); } },
   talents: (d, tl) => { for (const g of Object.values(d) as Any[]) for (const x of Object.values(g) as Any[]) { x.nameJa = x.name; x.name = tl(x.name); x.text = tl(x.text); } },
-  enemyhelp: (d, tl) => { for (const h of Object.values(d) as Any[]) h.parts = h.parts.map(([k, v]: [string, string]) => [k, k === 't' ? tl(v) : v]); },
+  enemyhelp: (d, tl) => {
+    for (const h of Object.values(d) as Any[]) { h.title = tl(h.title); h.parts = h.parts.map(([k, v]: [string, string]) => [k, k === 't' ? tl(v) : v]); }
+  },
   missions: (d, tl) => { for (const m of d) m[2] = tl(m[2]); },
   characters: (d, tl) => { for (const c of d) { c.text = tl(c.text); c.awakeBonus = tl(c.awakeBonus); } },
   beasts: (d, tl) => { for (const b of d.beasts) b.text = tl(b.text); },

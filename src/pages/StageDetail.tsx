@@ -4,10 +4,11 @@ import {
   Breadcrumbs, EmptyState, InfoBox, LoadState, MetaChip, MetaChips, PageHeader, Panel, RewardGrid, TabPanel, UrlTabs, routerLinks,
 } from '@altterisk/game-hub';
 import {
-  STAGE_CATEGORY, battleTime, img, useEffectNames, useEnemies, useStageMap, useStages, useTalents, useWallets, type Enemy, type StageMap,
+  STAGE_CATEGORY, battleTime, displayName, img, useBeasts, useCharacters, useEffectNames, useEnemies, useStageMap, useStages, useTalents,
+  useWallets, type Enemy, type Stage, type StageMap,
 } from '../data';
 import { rewardItems } from '../rewards';
-import { EnemyCard } from '../enemyParts';
+import { EnemyCard, EnemyHelp } from '../enemyParts';
 import { StageMapView, routeColour } from '../stageMap';
 import { artUrl } from '../assets';
 import { NOT_FOUND_META } from '../meta';
@@ -43,6 +44,68 @@ function WaveStart({ map, i, enemies }: { map: StageMap; i: number; enemies: Rec
   }
   if (after >= 0) return <>Starts after wave {after + 1}{repeat}</>;
   return <>No trigger for this wave in the game data (it may go unused){repeat}</>;
+}
+
+const UNIT_HOW: Record<string, string> = { placed: 'On the field from the start', guest: 'Guest member', standby: 'Joins your standby mid-battle' };
+
+/** What the stage does beyond its enemies: the hints it shows in battle, the units it hands you, its mid-battle events. */
+function StageMechanics({ s }: { s: Stage }) {
+  const { data: chars } = useCharacters();
+  const { data: beasts } = useBeasts();
+  const { data: fx } = useEffectNames();
+  const byCard = useMemo(() => new Map((chars ?? []).filter((c) => c.card && !c.outfit).map((c) => [c.card!, c])), [chars]);
+  const events = (s.events ?? []).map((e, i) => {
+    const [kind, a, b] = e as [string, number, number];
+    if (kind === 'weather') return <li key={i}>The weather turns to {fx?.weather?.[a]?.[1] ?? `weather ${a}`}{b > 0 && ` for ${battleTime(b)}`}</li>;
+    if (kind === 'beast') {
+      const bb = beasts?.beasts.find((x) => x.id === a);
+      return <li key={i}>Divine Beast <Link to={`/beasts/${a}`}>{bb?.nameEn ?? bb?.name ?? `#${a}`}</Link> joins</li>;
+    }
+    if (kind === 'flyban') return <li key={i}>Flying units can no longer fly</li>;
+    if (kind === 'nocost') return <li key={i}>Cost stops recovering by itself</li>;
+    if (kind === 'hidepoint') return <li key={i}>Deploy point {a} is removed</li>;
+    return null;
+  });
+  return (
+    <>
+      {!!s.units?.length && (
+        <Panel title="Units the stage gives you" note="Fixed by the stage, on top of your own team.">
+          <div className="hub-table-wrap">
+            <table className="hub-table hub-table--stack">
+              <thead><tr><th scope="col">Unit</th><th scope="col">How</th><th scope="col">Level</th><th scope="col">Notes</th></tr></thead>
+              <tbody>
+                {s.units.map((u, i) => {
+                  const c = byCard.get(u.card);
+                  return (
+                    <tr key={i}>
+                      <td data-label="Unit" className="montd-cell-name">
+                        {c ? (
+                          <Link to={`/characters/${c.id}`} className="montd-inline-icon"><img src={img.char(c.id, 0, true)} alt="" loading="lazy" />{displayName(c)}</Link>
+                        ) : <>{u.nick && <span className="montd-muted">{u.nick} </span>}{u.name ?? `Card ${u.card}`}</>}
+                      </td>
+                      <td data-label="How">{UNIT_HOW[u.kind]}{u.point ? ` (point ${u.point})` : ''}</td>
+                      <td data-label="Level">{u.lv ?? '—'}</td>
+                      <td data-label="Notes">
+                        {u.fixed ? <span className="hub-badge">Cannot be moved</span> : null}
+                        {u.core ? <span className="hub-badge hub-badge--accent montd-ml">Costs {u.core} life if defeated</span> : null}
+                        {u.token ? <span className="hub-badge montd-ml">Token</span> : null}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Panel>
+      )}
+      {events.length > 0 && <Panel title="During the battle"><ul className="montd-list">{events}</ul></Panel>}
+      {!!s.hints?.length && (
+        <Panel title="Battle hints" note="The game's own hints, shown during this stage. They explain enemies and any trick the stage needs.">
+          <div className="montd-stack">{s.hints.map((h, i) => <EnemyHelp key={h} id={h} open={i === 0} />)}</div>
+        </Panel>
+      )}
+    </>
+  );
 }
 
 /** Consecutive deployments of the same enemy on the same route collapse into one row ("×5, 0:12–0:20"). */
@@ -165,6 +228,7 @@ export default function StageDetail() {
             <TabPanel tab="overview" idBase="montd-stage">
               <div className="montd-stack">
                 {s.text && <Panel title="Briefing"><p className="montd-ttext">{s.text}</p></Panel>}
+                <StageMechanics s={s} />
                 {sections.filter(([, , list]) => list?.length).map(([title, note, list]) => (
                   <Panel key={title} title={title} note={note || undefined}>
                     <RewardGrid items={rewardItems(list, wallets)} renderLink={renderLink} />
