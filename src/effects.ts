@@ -28,6 +28,8 @@ export interface EffectNames {
   elementEn?: Record<string, string>;
   traitEn?: Record<string, string>;
   tribeEn?: Record<string, string>;
+  /** quest id -> [event id, event name], for talents limited to some quests */
+  quest?: Record<string, [number, string]>;
   jobSystemEn?: Record<string, string>;
   /** weather id -> [Japanese, English] */
   weather?: Record<string, [string, string]>;
@@ -138,6 +140,8 @@ const signed = (v: number) => `${v >= 0 ? '+' : ''}${v}`;
 const HIT: Record<number, string> = { 1: 'physical', 2: 'magic', 3: 'piercing' };
 const hit = (t: number | null) => (t && HIT[t] ? ` (${HIT[t]})` : '');
 
+/** Tile kinds in the condition names, as element ids (green is Wind, ground is Earth). */
+const TILE_ELEMENT: Record<string, number> = { none: 1, fire: 2, water: 3, green: 4, light: 5, dark: 6, ground: 7 };
 const elementName = (names: EffectNames, id: number | string) => names.elementEn?.[id] ?? names.element[id] ?? String(id);
 
 /** Comparison of a condition: '|n' (or-group) and '&' (and-group) only link conditions. */
@@ -161,7 +165,11 @@ function condText(c: Cond, names: EffectNames): string {
   const attr = /^AttributeCountInFormation_attr(\d)$/.exec(name);
   if (attr) return `${op && op !== '!' ? op : ''} ${n} ${elementName(names, attr[1])} units in formation`.trim();
   const tiles = /^SummonPointAttribute(Count|Percent)_(\w+)$/.exec(name);
-  if (tiles) return `${op} ${n}${tiles[1] === 'Percent' ? '%' : ''} ${tiles[2]} tiles`.trim();
+  if (tiles) {
+    const el = TILE_ELEMENT[tiles[2]];
+    const kind = el ? elementName(names, el) : tiles[2] === 'colored' ? 'elemental' : tiles[2];
+    return `${op} ${n}${tiles[1] === 'Percent' ? '%' : ''} ${kind} tiles`.trim();
+  }
   switch (name) {
     case 'SkillTalent': return phase(n, 'skill');
     case 'ClassActionTalent': return phase(n, 'class action');
@@ -200,7 +208,15 @@ function condText(c: Cond, names: EffectNames): string {
     case 'IsFriend': return yes('allies', 'not allies');
     case 'IsBlockedByOwner': return yes('blocked by self', 'not blocked by self');
     case 'IsAttributeSameAsOwner': return yes('same element as self', 'other elements');
-    case 'IsGeneralBuffDebuff': return `with ${names.status?.[n]?.name ? `「${names.status[n].name}」` : `status #${n}`}`;
+    case 'IsGeneralBuffDebuff': return `while under ${names.status?.[n]?.name ? `「${names.status[n].name}」` : `status #${n}`}`;
+    case 'QuestId': {
+      // a quest range (>= first, <= last) names its event once: the line's conditions are deduplicated
+      const ev = names.quest?.[n];
+      if (ev) return `${not ? 'outside' : 'in'} the 「${ev[1]}」 event`;
+      // the far end of a range is often past the event's last stage: the near end already names it
+      const named = c[2][0] && /[<>]/.test(c[2][0]) && Object.keys(names.quest ?? {}).some((q) => Math.abs(Number(q) - n) < 100);
+      return named ? '' : `${not ? 'outside' : 'in'} certain quests`;
+    }
     case 'Limit': return `up to ${n} times`;
     case 'TotalLimit': return `up to ${n} times in total`;
     case 'Tribe': return `${not ? 'not ' : ''}${list((t) => names.tribeEn?.[t] ?? names.tribe[t] ?? String(t))}`;
@@ -227,11 +243,21 @@ const IMPLIED_ATTACK = new Set(['DamageUp']);
 const IMPLIED_HIT = new Set(['DamageCut', 'Avoidance', 'FixedDamage', 'DamageReflection']);
 
 /** Conditions that only wire effects together (or name a quest, a character or an internal counter). */
-const SKIP_COND = new Set(['GiveTalent', 'CharaId', 'GiveLottery', 'PrivateGeneralCounter', 'IsOwner', 'QuestId', 'SpecialActionId',
+const SKIP_COND = new Set(['GiveTalent', 'CharaId', 'GiveLottery', 'PrivateGeneralCounter', 'IsOwner', 'SpecialActionId',
   'SkillNo', 'EntryPoint', 'ExtraIndex', 'JobId', 'SortieChara', 'SortieOwnerToken', 'TrainingActiveCheck', 'AliasNumber',
   'GiveLotterySeriesParameter', 'TouchArea', 'QuestCategory', 'IsTutorial', 'IsScenarioPlay', 'IsNotCleared', 'Exclusive']);
 
-function buffText(name: string, v: number): string | null {
+/** A flat buff's third value: the stat its amount is a share of, read from the game texts
+ *  (3: 相手の物理防御力を3%減少 (the stat itself), 2: 自身の基本攻撃力の10%, 1: 最大HPの, 11: 現在HPの, 12: 自身の攻撃力の, 13: 物理防御の, 18: 移動速度の). */
+const BASIS: Record<number, string> = {
+  1: 'max HP', 2: 'base', 3: 'same', 4: 'base magic defense', 11: 'current HP', 12: 'attack', 13: 'defense', 14: 'defense and magic defense', 18: 'move speed',
+};
+/** A flat buff's fourth value names whose stat it is: 10046 the target's (減少値分全味方の攻撃力を増加: allies gain what
+ *  was taken), 10020 the caster's (減少量は基本攻撃力に依存: an enemy loses a share of the caster's base attack). */
+const BASIS_OWNER: Record<number, string> = { 10046: "the target's ", 10020: 'own ' };
+export interface BuffExtra { basis?: number; ticks?: number | null; ofTarget?: boolean; owner?: number }
+
+function buffText(name: string, v: number, extra: BuffExtra = {}): string | null {
   if (HIDDEN_BUFF.test(name)) return null;
   for (const [re, f] of SPECIAL_BUFF) {
     const sm = re.exec(name);
@@ -242,7 +268,14 @@ function buffText(name: string, v: number): string | null {
   const stat = STAT[m[1]] ?? humanize(m[1]);
   const sign = m[3] === 'Minus' ? '-' : '+';
   if (m[2] === 'Rate') return `${stat} ${sign}${v}%`;
-  if (m[2] === 'Actual') return `${stat} ${sign}${v}`;
+  if (m[2] === 'Actual') {
+    const b = extra.basis !== undefined ? BASIS[extra.basis] : undefined;
+    const whose = extra.ofTarget ? "the target's " : BASIS_OWNER[extra.owner ?? 0] ?? '';
+    const time = extra.ticks && extra.ticks > 0 ? ` for ${sec(extra.ticks)}` : '';
+    if (b === 'same') return `${stat} ${sign}${v}%${whose ? ` of ${whose}${stat.toLowerCase()}` : ''}${time}`;
+    const of = b === 'base' ? `base ${stat.toLowerCase()}` : b;
+    return of ? `${stat} ${sign}${v}% of ${whose}${of}${time}` : `${stat} ${sign}${v}${time}`;
+  }
   if (m[1] === 'TargetCount' && v === 0) return 'Does not attack';
   return `${stat} = ${v < 0 ? 'all' : v}`;
 }
@@ -314,10 +347,10 @@ function actionText(name: string, p: (i: number) => number | null, names: Effect
       // value 3: 1 = of max HP, 0 = of current HP (unset: the texts only say "HP"); hit type 4 heals instead
       const of = p(3) === 1 ? 'max HP' : p(3) === 0 ? 'current HP' : 'HP';
       const extra = name.endsWith('IgnoreAbility') ? ', ignores abilities' : '';
-      return b === 4 ? `Heal ${a}% of ${of}` : `Damage: ${a}% of ${of}${hit(b)}${extra}`;
+      return b === 4 ? `Heal ${a}% of ${of}` : `Damage equal to ${a}% of ${of}${hit(b)}${extra}`;
     }
     // hit type 4 heals instead of hurting
-    case 'DirectAttackPower': case 'DirectAttackPowerEnableAttacker': return b === 4 ? `Heal ${a}% of attack` : `Damage: ${a}% of attack${hit(b)}`;
+    case 'DirectAttackPower': case 'DirectAttackPowerEnableAttacker': return b === 4 ? `Heal ${a}% of attack` : `Damage equal to ${a}% of attack${hit(b)}`;
     case 'DirectAttackActual': return b === 4 ? `Heal ${a}` : a >= LASTS_FOREVER / 10 ? 'Defeated instantly' : `${a} damage${hit(b)}`;
     case 'DirectAttackActualIgnoreAbility': return a >= LASTS_FOREVER / 10 ? 'Defeated instantly' : `${a} damage${hit(b)}, ignores abilities`;
     case 'DirectHeal': return b === 1 ? `Heal ${a}% of max HP` : b === 2 ? `Heal ${a}% of attack` : `Heal ${a}`;
@@ -435,10 +468,19 @@ export function effectsOf(talents: TalentParams, fx: Fx[] | undefined, names: Ef
     const given = [...trigOwn, ...act].find((c) => c[0] === giveTalent && givers.has(c[1][0] ?? 0));
     const giver = given ? givers.get(given[1][0] ?? 0) : undefined;
     const trig = giver ? [...giver[3], ...giver[4], ...trigOwn] : trigOwn;
-    if (giver) range = giver[2];
+    // a handed-over talent acts on its holder (the target); Guest is whoever hits the holder, and when the talent
+    // only fires for this character (CharaId) that is the giver itself: "hits take 2% of the target's attack"
+    const ownHits = !!giver && act.some((c) => names.cond[c[0]] === 'CharaId');
+    const guest = !!giver && names.range[range] === 'Guest';
+    if (giver) range = guest && ownHits ? Number(Object.entries(names.range).find(([, v]) => v === 'Owner')?.[0]) : giver[2];
     const p = (k: number) => talentValue(talents[i], k, 0, rate, addRate);
     let text: string | null;
-    if (id <= 500) text = names.buff[id] ? buffText(names.buff[id], p(0) ?? 0) : null;
+    if (id <= 500) {
+      const basis = talents[i]?.[0]?.[2];
+      text = names.buff[id] ? buffText(names.buff[id], p(0) ?? 0, {
+        basis: basis?.length === 1 ? basis[0] : undefined, ticks: p(1), ofTarget: guest, owner: talents[i]?.[0]?.[3]?.[0],
+      }) : null;
+    }
     else text = statusText(id, p(0) ?? 0) ?? (names.action[id] ? actionText(names.action[id], p, names, depth) : null);
     if (!text) return;
     // conditions sharing an or-group option ('|1') are alternatives: "on Water tiles or on Wind tiles"
@@ -456,7 +498,7 @@ export function effectsOf(talents: TalentParams, fx: Fx[] | undefined, names: Ef
     // a damage modifier works on attacks / on being hit by nature: saying so is not a condition
     const implied = (timingName === 'Attack' && IMPLIED_ATTACK.has(names.action[id] ?? ''))
       || (timingName === 'Block' && IMPLIED_HIT.has(names.action[id] ?? ''));
-    const t = implied ? '' : TIMING[timingName] ?? humanize(timingName);
+    const t = implied ? '' : ownHits && timingName === 'Block' ? 'On attack' : TIMING[timingName] ?? humanize(timingName);
     const when = [...new Set([t, ...conds].filter(Boolean))].join(', ');
     const who = RANGE[names.range[range] ?? ''];
     const first = text.match(NUM)?.[0];

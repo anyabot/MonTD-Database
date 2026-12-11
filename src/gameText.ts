@@ -33,6 +33,7 @@ const FIELDS: Record<string, (d: Any, tl: Tl) => void> = {
   // the Japanese maps (tribe, element, trait, jobSystem) stay: code finds ids by them; their English maps get filled
   effectnames: (d, tl) => {
     for (const k of ['traitEn', 'tribeEn', 'jobSystemEn', 'token', 'skillName']) for (const id in d[k] ?? {}) d[k][id] = tl(d[k][id]);
+    for (const q of Object.values(d.quest ?? {}) as Any[]) q[1] = tl(q[1]);
     for (const k of ['status', 'curse', 'weatherFx']) for (const x of Object.values(d[k] ?? {}) as Any[]) {
       x.nameJa = x.name; x.name = tl(x.name); x.text = tl(x.text);
     }
