@@ -5,7 +5,7 @@ import { LevelControl, Panel, StatRows } from '@altterisk/game-hub';
 import { Link } from 'react-router-dom';
 import { img, jobIcon, rarityName, useEffectNames, useGachas, useSources, useStages, useWallets, type Character, type Names, type UniqueLevel } from './data';
 import { WalletIcon, walletOf } from './rewards';
-import { effectsOf, type EffectLine } from './effects';
+import { effectsOf, splashText, type EffectLine } from './effects';
 import { fillText, skillTimes, unitStat, type AbilityDef, type SkillDef, type StatKey, type Talents, type TextPart } from './talentText';
 
 const STATS: [key: StatKey, label: string][] = [['life', 'HP'], ['power', 'Attack'], ['defense', 'Defense'], ['magicDefense', 'Magic defense']];
@@ -161,6 +161,7 @@ const uniqueBonus = (u: UniqueLevel | undefined, key: string) => (u?.bonus as Re
 
 /** Stats at a class rank and level, with the exclusive equipment's bonus on top. */
 export function StatCalculator({ c, names, job, onJob: setJob }: { c: Character; names: Names; job: number; onJob: (job: number) => void }) {
+  const { data: fx } = useEffectNames();
   const chain = chainOf(c, names);
   const startRank = c.class != null ? c.class % 10 : 1;
   const changes = (job % 10) - 1;
@@ -182,6 +183,7 @@ export function StatCalculator({ c, names, job, onJob: setJob }: { c: Character;
     { label: 'Block', value: cls.block },
     { label: 'Range', value: cls.range + uniqueBonus(u, 'range') },
     { label: 'Attack interval', value: `${cls.interval + uniqueBonus(u, 'attack_interval')}f` },
+    { label: 'Splash', value: splashText(fx?.missile?.[c.missile ?? cls.missile ?? 0]) ?? 'none (single target)' },
   ];
   return (
     <Panel title="Stat calculator" note={`Lv ${level} / ${cap} · ${cls.en ?? cls.name}${u ? ` · ${u.name} Lv ${u.level}` : ''}`}>

@@ -49,6 +49,8 @@ export interface Character {
   element?: number;
   /** starting class (job id; weapon = class / 10, rank = class % 10) */
   class?: number;
+  /** its own missile, overriding the class's (effectnames.missile: its splash) */
+  missile?: number;
   weapon?: number;
   tribe?: string;
   traits?: string[];
@@ -90,6 +92,8 @@ export interface ClassInfo {
   block: number;
   range: number;
   interval: number;
+  /** the class's missile (effectnames.missile: its splash) */
+  missile?: number;
   ability?: number;
   /** English class name */
   en?: string;

@@ -32,6 +32,8 @@ export interface EffectNames {
   quest?: Record<string, [number, string]>;
   /** card or enemy id -> name, for CharaId conditions (an effect for one unit only, or for all but one) */
   card?: Record<string, string>;
+  /** missile id -> [eRangeShape, blastRange, blastBreadth, blastRotate], for missiles that splash */
+  missile?: Record<string, [number, number, number, number]>;
   jobSystemEn?: Record<string, string>;
   /** weather id -> [Japanese, English] */
   weather?: Record<string, [string, string]>;
@@ -263,6 +265,21 @@ const BASIS: Record<number, string> = {
 const BASIS_OWNER: Record<number, string> = { 10046: "the target's ", 10020: 'own ' };
 export interface BuffExtra { basis?: number; ticks?: number | null; ofTarget?: boolean; owner?: number }
 
+/** A missile's splash in words: blastRange is a radius set like attack range; Rect and Laser add a breadth. */
+export function splashText(m: [number, number, number, number] | undefined): string | null {
+  if (!m) return null;
+  const [shape, r, w] = m;
+  switch (shape) {
+    case 1: return `circle, radius ${r}`;
+    case 2: return `square, ${r} from the centre`;
+    case 3: return `rectangle ${r} long, ${w} wide`;
+    case 4: case 7: return `cross, arms ${r} long`;
+    case 5: return `line ${r} long, ${w} wide`;
+    case 6: return `half circle, radius ${r}`;
+    default: return null;
+  }
+}
+
 function buffText(name: string, v: number, extra: BuffExtra = {}): string | null {
   if (HIDDEN_BUFF.test(name)) return null;
   for (const [re, f] of SPECIAL_BUFF) {
@@ -332,7 +349,7 @@ function nestedText(def: NestedFx | undefined, names: EffectNames, depth: number
     .map((e) => [e.text, e.when].filter(Boolean).join(', ')).join('; ');
 }
 
-function actionText(name: string, p: (i: number) => number | null, names: EffectNames, depth: number): string | null {
+function actionText(name: string, p: (i: number) => number | null, names: EffectNames, depth: number, rangeName = ''): string | null {
   if (HIDDEN_ACTION.has(name)) return null;
   const a = p(0) ?? 0;
   const b = p(1);
@@ -378,7 +395,10 @@ function actionText(name: string, p: (i: number) => number | null, names: Effect
     case 'ReSortie': return 'Can redeploy';
     case 'PenetrationAttack': return 'Also hits ground enemies near the target';
     case 'ExchangePointAttr': case 'ExchangePointAttrDead': {
-      const where = b === null || b === 0 ? 'tiles' : b < 0 ? 'every tile in range' : `${b} tile${b > 1 ? 's' : ''}`;
+      // the talent's range says which tiles: its own (Owner), in range, or anywhere on the map (All); a count picks at random
+      const area = rangeName === 'All' ? 'on the map' : 'in range';
+      const where = b === null || b === 0 ? (rangeName === 'Owner' ? 'its own tile' : `the tiles ${area}`)
+        : b < 0 ? `every tile ${area}` : `${b} random tile${b > 1 ? 's' : ''}${rangeName === 'Owner' ? '' : ` ${area}`}`;
       return `Turns ${where} to ${elementName(names, a)}`;
     }
     case 'AwakeAttrAbility': return `Counts as deployed on ${elementName(names, a)} tiles`;
@@ -470,6 +490,7 @@ export function effectsOf(talents: TalentParams, fx: Fx[] | undefined, names: Ef
   if (!fx) return [];
   const [rate, addRate] = skill && level !== undefined ? skillRates(skill, level) : [0, 0];
   const out: EffectLine[] = [];
+  const tileRepeats = new Map<EffectLine, number>();
   // AddTalent [n] hands talent group n (the talents with condition GiveTalent n) to its own targets: those talents
   // then act as the targets' effects ("enemies in range deal ×0.65 damage"), under the giver's conditions
   const giveTalent = Number(Object.entries(names.cond).find(([, v]) => v === 'GiveTalent')?.[0]);
@@ -488,13 +509,17 @@ export function effectsOf(talents: TalentParams, fx: Fx[] | undefined, names: Ef
     if (giver) range = guest && ownHits ? Number(Object.entries(names.range).find(([, v]) => v === 'Owner')?.[0]) : giver[2];
     const p = (k: number) => talentValue(talents[i], k, 0, rate, addRate);
     let text: string | null;
-    if (id <= 500) {
+    if (id <= 500 && names.buff[id] === 'MissileFixed') {
+      // a changed missile matters when it splashes (攻撃範囲が拡大 / 範囲攻撃になる); a single-target one is only a look
+      const splash = splashText(names.missile?.[p(0) ?? 0]);
+      text = splash ? `Attack splashes: ${splash}` : null;
+    } else if (id <= 500) {
       const basis = talents[i]?.[0]?.[2];
       text = names.buff[id] ? buffText(names.buff[id], p(0) ?? 0, {
         basis: basis?.length === 1 ? basis[0] : undefined, ticks: p(1), ofTarget: guest, owner: talents[i]?.[0]?.[3]?.[0],
       }) : null;
     }
-    else text = statusText(id, p(0) ?? 0) ?? (names.action[id] ? actionText(names.action[id], p, names, depth) : null);
+    else text = statusText(id, p(0) ?? 0) ?? (names.action[id] ? actionText(names.action[id], p, names, depth, names.range[range]) : null);
     if (!text) return;
     // conditions sharing an or-group option ('|1') are alternatives: "on Water tiles or on Wind tiles"
     const conds: string[] = [];
@@ -515,16 +540,27 @@ export function effectsOf(talents: TalentParams, fx: Fx[] | undefined, names: Ef
       || (timingName === 'Block' && IMPLIED_HIT.has(names.action[id] ?? ''));
     const t = implied ? '' : ownHits && timingName === 'Block' ? 'On attack' : TIMING[timingName] ?? humanize(timingName);
     const when = [...new Set([t, ...conds].filter(Boolean))].join(', ');
-    const who = RANGE[names.range[range] ?? ''];
+    // tile changes act on tiles, not on the units the range would name
+    const who = /^ExchangePointAttr/.test(names.action[id] ?? '') ? undefined : RANGE[names.range[range] ?? ''];
     const first = text.match(NUM)?.[0];
-    // the same line twice (one talent per class rank or per counter step) shows once
-    if (out.some((o) => o.text === text && o.when === (when || undefined) && o.who === (who && who !== 'Self' ? who : undefined))) return;
+    // the same line twice (one talent per class rank or per counter step) shows once; a repeated tile change is
+    // one more tile each time (機能発動: three 1-tile talents per element)
+    const twin = out.find((o) => o.text === text && o.when === (when || undefined) && o.who === (who && who !== 'Self' ? who : undefined));
+    if (twin) {
+      if (/^ExchangePointAttr/.test(names.action[id] ?? '')) tileRepeats.set(twin, (tileRepeats.get(twin) ?? 1) + 1);
+      return;
+    }
     out.push({
       text, key: text.replace(NUM, 'N'), amount: first !== undefined ? Number(first) : null,
       ...(when ? { when } : {}), ...(who && who !== 'Self' ? { who } : {}),
     });
   });
-  return mergeElements(mergeAlternatives(out), names);
+  for (const [line, n] of tileRepeats) {
+    line.text = line.text.replace(/^Turns (\d+) random tiles?/, (_, k) => `Turns ${Number(k) * n} random tiles`);
+    line.key = line.text.replace(NUM, 'N');
+  }
+  // one tile change per element, merged: the count is per element
+  return mergeElements(mergeAlternatives(out), names).map((l) => (/^Turns .* to [^/]+ \/ /.test(l.text) ? { ...l, text: l.text.replace(/ to (?=[^/]+ \/ )/, ' to each of ') } : l));
 }
 
 /** Lines that differ only by one element name, wherever it appears ("Range +50, Fire element, on Fire tiles" for
