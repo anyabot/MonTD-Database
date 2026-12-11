@@ -30,6 +30,8 @@ export interface EffectNames {
   tribeEn?: Record<string, string>;
   /** quest id -> [event id, event name], for talents limited to some quests */
   quest?: Record<string, [number, string]>;
+  /** card or enemy id -> name, for CharaId conditions (an effect for one unit only, or for all but one) */
+  card?: Record<string, string>;
   jobSystemEn?: Record<string, string>;
   /** weather id -> [Japanese, English] */
   weather?: Record<string, [string, string]>;
@@ -209,6 +211,10 @@ function condText(c: Cond, names: EffectNames): string {
     case 'IsBlockedByOwner': return yes('blocked by self', 'not blocked by self');
     case 'IsAttributeSameAsOwner': return yes('same element as self', 'other elements');
     case 'IsGeneralBuffDebuff': return `while under ${names.status?.[n]?.name ? `「${names.status[n].name}」` : `status #${n}`}`;
+    case 'CharaId': {
+      const who = list((t) => `「${names.card?.[t] ?? `#${t}`}」`);
+      return not ? `except ${who}` : `${who} only`;
+    }
     case 'QuestId': {
       // a quest range (>= first, <= last) names its event once: the line's conditions are deduplicated
       const ev = names.quest?.[n];
@@ -243,7 +249,7 @@ const IMPLIED_ATTACK = new Set(['DamageUp']);
 const IMPLIED_HIT = new Set(['DamageCut', 'Avoidance', 'FixedDamage', 'DamageReflection']);
 
 /** Conditions that only wire effects together (or name a quest, a character or an internal counter). */
-const SKIP_COND = new Set(['GiveTalent', 'CharaId', 'GiveLottery', 'PrivateGeneralCounter', 'IsOwner', 'SpecialActionId',
+const SKIP_COND = new Set(['GiveTalent', 'GiveLottery', 'PrivateGeneralCounter', 'IsOwner', 'SpecialActionId',
   'SkillNo', 'EntryPoint', 'ExtraIndex', 'JobId', 'SortieChara', 'SortieOwnerToken', 'TrainingActiveCheck', 'AliasNumber',
   'GiveLotterySeriesParameter', 'TouchArea', 'QuestCategory', 'IsTutorial', 'IsScenarioPlay', 'IsNotCleared', 'Exclusive']);
 
@@ -495,6 +501,8 @@ export function effectsOf(talents: TalentParams, fx: Fx[] | undefined, names: Ef
     const groups = new Map<string, number>();
     for (const c of [...trig, ...act]) {
       if (SKIP_COND.has(names.cond[c[0]] ?? '')) continue;
+      // a talent handed to a target that fires only for the giver's own hits: "On attack" already says so
+      if (ownHits && names.cond[c[0]] === 'CharaId') continue;
       const text = condText(c, names);
       if (!text) continue;
       const g = c[2][0]?.startsWith('|') ? c[2][0] : null;

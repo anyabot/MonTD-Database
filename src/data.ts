@@ -301,6 +301,11 @@ export interface StageUnit {
   token?: number;
   /** life lost if it is defeated */
   core?: number;
+  /** NPC-only cards (no character page): their own skills, abilities, element and art id */
+  skills?: number[];
+  abilities?: number[];
+  element?: number;
+  icon?: number;
   /** NPC-only cards (no character page): the card's own name and title */
   name?: string;
   nameJa?: string;

@@ -9,6 +9,8 @@ import {
 } from '../data';
 import { rewardItems } from '../rewards';
 import { EnemyCard, EnemyHelp } from '../enemyParts';
+import { AbilityList, SkillCard } from '../unitParts';
+import type { Talents } from '../talentText';
 import { StageMapView, routeColour } from '../stageMap';
 import { artUrl } from '../assets';
 import { NOT_FOUND_META } from '../meta';
@@ -49,7 +51,7 @@ function WaveStart({ map, i, enemies }: { map: StageMap; i: number; enemies: Rec
 const UNIT_HOW: Record<string, string> = { placed: 'On the field from the start', guest: 'Guest member', standby: 'Joins your standby mid-battle' };
 
 /** What the stage does beyond its enemies: the hints it shows in battle, the units it hands you, its mid-battle events. */
-function StageMechanics({ s }: { s: Stage }) {
+function StageMechanics({ s, talents }: { s: Stage; talents: Talents | null | undefined }) {
   const { data: chars } = useCharacters();
   const { data: beasts } = useBeasts();
   const { data: fx } = useEffectNames();
@@ -81,13 +83,18 @@ function StageMechanics({ s }: { s: Stage }) {
                       <td data-label="Unit" className="montd-cell-name">
                         {c ? (
                           <Link to={`/characters/${c.id}`} className="montd-inline-icon"><img src={img.char(c.id, 0, true)} alt="" loading="lazy" />{displayName(c)}</Link>
-                        ) : <>{u.nick && <span className="montd-muted">{u.nick} </span>}{u.name ?? `Card ${u.card}`}</>}
+                        ) : (
+                          <span className="montd-inline-icon">
+                            {u.icon && <img src={img.char(u.icon, 0, true)} alt="" loading="lazy" />}
+                            <span>{u.nick && <span className="montd-muted">{u.nick} </span>}{u.name ?? `Card ${u.card}`}</span>
+                          </span>
+                        )}
                       </td>
                       <td data-label="How">{UNIT_HOW[u.kind]}{u.point ? ` (point ${u.point})` : ''}</td>
                       <td data-label="Level">{u.lv ?? '—'}</td>
                       <td data-label="Notes">
                         {u.fixed ? <span className="hub-badge">Cannot be moved</span> : null}
-                        {u.core ? <span className="hub-badge hub-badge--accent montd-ml">Costs {u.core} life if defeated</span> : null}
+                        {u.core ? <span className="hub-badge hub-badge--accent montd-ml">-{u.core} life if lost</span> : null}
                         {u.token ? <span className="hub-badge montd-ml">Token</span> : null}
                       </td>
                     </tr>
@@ -96,6 +103,14 @@ function StageMechanics({ s }: { s: Stage }) {
               </tbody>
             </table>
           </div>
+          {talents && s.units.filter((u) => !byCard.has(u.card) && (u.skills?.length || u.abilities?.length))
+            .filter((u, i, all) => all.findIndex((x) => x.card === u.card) === i).map((u) => (
+              <section key={u.card} className="montd-npc">
+                <h3 className="montd-lineup__head">{u.name ?? `Card ${u.card}`} <span className="montd-muted">{u.nick}</span></h3>
+                {u.skills?.map((id) => talents.skills[id] && <SkillCard key={id} id={id} skill={talents.skills[id]} slot="Skill" talents={talents} />)}
+                {!!u.abilities?.length && <AbilityList items={u.abilities.map((id) => ({ id }))} talents={talents} />}
+              </section>
+            ))}
         </Panel>
       )}
       {events.length > 0 && <Panel title="During the battle"><ul className="montd-list">{events}</ul></Panel>}
@@ -228,7 +243,7 @@ export default function StageDetail() {
             <TabPanel tab="overview" idBase="montd-stage">
               <div className="montd-stack">
                 {s.text && <Panel title="Briefing"><p className="montd-ttext">{s.text}</p></Panel>}
-                <StageMechanics s={s} />
+                <StageMechanics s={s} talents={talents} />
                 {sections.filter(([, , list]) => list?.length).map(([title, note, list]) => (
                   <Panel key={title} title={title} note={note || undefined}>
                     <RewardGrid items={rewardItems(list, wallets)} renderLink={renderLink} />
