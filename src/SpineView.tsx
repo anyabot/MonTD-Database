@@ -193,12 +193,13 @@ export function SpineView({ entries, height = '64vh' }: { entries: readonly Spin
       const exportAnim = async (format: AnimFormat, progress: (done: number, total: number) => void) => {
         const entry = sp.state.getCurrent(0);
         if (!entry?.animation) return;
-        const duration = entry.animation.duration;
+        // setAnimation recycles the old track entry (its animation becomes null), so keep the name and length
+        const { name, duration } = entry.animation;
         const fps = ANIM_FPS[format];
         const step = (i: number) => {
           if (i === 0) {
             sp.skeleton.setToSetupPose();
-            sp.state.setAnimation(0, entry.animation.name, true);
+            sp.state.setAnimation(0, name, true);
             sp.update(0);
           } else sp.update(1 / fps);
         };
