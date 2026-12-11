@@ -383,7 +383,9 @@ function actionText(name: string, p: (i: number) => number | null, names: Effect
     case 'DirectAttackPower': case 'DirectAttackPowerEnableAttacker': return b === 4 ? `Heal ${a}% of attack` : `Damage equal to ${a}% of attack${hit(b)}`;
     case 'DirectAttackActual': return b === 4 ? `Heal ${a}` : a >= LASTS_FOREVER / 10 ? 'Defeated instantly' : `${a} damage${hit(b)}`;
     case 'DirectAttackActualIgnoreAbility': return a >= LASTS_FOREVER / 10 ? 'Defeated instantly' : `${a} damage${hit(b)}, ignores abilities`;
-    case 'DirectHeal': return b === 1 ? `Heal ${a}% of max HP` : b === 2 ? `Heal ${a}% of attack` : `Heal ${a}`;
+    // the healer's own stats (TalentActionDirectHeal.CalcValue reads the owner); some texts write the amount as a
+    // multiplier ([hp,[MAG,..]] shows 100 as "HP×2"), but the heal is value% of it
+    case 'DirectHeal': return b === 1 ? `Heal ${a}% of own max HP` : b === 2 ? `Heal ${a}% of own attack` : `Heal ${a}`;
     case 'FixedHeal': return `Healing received fixed at ${a}`;
     case 'AttackRateHeal': return `Heals ${a}% of max HP on attack${b !== null && b < 100 ? ` (${b}% chance)` : ''}`;
     case 'AddBarrier': return a === 1 ? `Barrier: ${b}% of max HP` : a === 2 ? `Barrier: ${b}% of base attack` : `Barrier (${b ?? a})`;

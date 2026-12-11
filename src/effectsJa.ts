@@ -40,7 +40,7 @@ const sec = (n: string) => `${n}秒`;
 
 /** "of base attack" bases: Attack +20% of base attack -> 攻撃力+基本攻撃力の20%. */
 const BASIS: Record<string, string> = {
-  'attack': '攻撃力', 'base attack': '基本攻撃力', 'own attack': '自身の攻撃力', 'own base attack': '自身の基本攻撃力', 'max HP': '最大HP',
+  'attack': '攻撃力', 'base attack': '基本攻撃力', 'own attack': '自身の攻撃力', 'own max HP': '自身の最大HP', 'own base attack': '自身の基本攻撃力', 'max HP': '最大HP',
   'current HP': '現在HP', 'HP': 'HP', 'defense': '物理防御', 'defense and magic defense': '物理防御と魔法防御', 'base defense': '基本物理防御',
   'own base defense': '自身の基本物理防御', 'base magic defense': '基本魔法防御', 'own base magic defense': '自身の基本魔法防御',
   "the target's attack": '対象の攻撃力', "the target's base attack": '対象の基本攻撃力', "the target's move speed": '対象の移動速度',
@@ -92,7 +92,7 @@ const LINE: Rule[] = [
   r(String.raw`Damage field: (?:${N} damage|${N}% of attack) \((physical|magic|piercing)\) every ${N}s for ${N}s`, (_, d, p, h, e, t) =>
     `ダメージフィールド: ${d ? `${d}ダメージ` : `攻撃力の${p}%`}${hit(h)}を${sec(e)}ごと、${sec(t)}`),
   r('Defeated instantly', () => '即死'),
-  r(String.raw`Heal ${N}(?:% of (HP|max HP|attack))?`, (_, v, of) => (of ? `${BASIS[of]}の${v}%回復` : `${v}回復`)),
+  r(String.raw`Heal ${N}(?:% of (HP|max HP|own max HP|attack|own attack))?`, (_, v, of) => (of ? `${BASIS[of]}の${v}%回復` : `${v}回復`)),
   r(String.raw`Heals ${N}% of max HP on attack(?: \(${N}% chance\))?`, (_, v, c) => `攻撃時に最大HPの${v}%回復${c ? `（確率${c}%）` : ''}`),
   r(String.raw`Regenerates ${N}% of max HP per second`, (_, v) => `毎秒最大HPの${v}%回復`),
   r(String.raw`Regenerates ${N} HP per second`, (_, v) => `毎秒${v}回復`),
