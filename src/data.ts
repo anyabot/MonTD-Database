@@ -537,6 +537,8 @@ export interface StoryEntry {
   order: number;
   /** spoken and narrated lines */
   lines: number;
+  /** the background the story opens on (storyBg) */
+  bg?: string;
   quest?: number;
   when?: 'before' | 'after' | '';
   chapter?: string;
@@ -554,7 +556,7 @@ export type StoryCast = [pose: string, x: number, y: number, scale: number, z: n
 export type StoryLine = ['bg', string] | ['say', string, string] | ['n', string] | ['sel', string[]] | ['ch', StoryCast[]];
 export const useStoryIndex = () => useData<StoryEntry[]>('story/index');
 export const useStory = (id: string | undefined) => useData<StoryLine[]>(id ? `story/${id}` : null);
-export const storyBg = (file: string) => artUrl(`/img/story/${file}.webp`);
+export const storyBg = (file: string, small = false) => artUrl(`/img/story/${file}${small ? '_s' : ''}.webp`);
 /** The stories read one after another with this one: the same chapter, event, character or group, in order. */
 export const storyGroupKey = (e: StoryEntry) =>
   e.kind === 'main' ? `m:${e.chapter}` : e.kind === 'event' && e.event ? `e:${e.event}` : e.kind === 'unit' ? `u:${e.card}`

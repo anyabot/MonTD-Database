@@ -423,3 +423,15 @@
 .montd-scene__text .hub-scene-line { text-shadow: 0 0.1cqw 0.25cqw var(--montd-scene-shadow); }
 .montd-scene__title { position: absolute; top: 0.9cqw; left: 1.4cqw; padding: 0.25cqw 1cqw; font-size: max(11px, 1.2cqw);
   color: var(--montd-scene-text); background: var(--montd-scene-window); border-radius: var(--hub-radius-sm); }
+
+/* --- story list cards: the group's art (event banner, or its opening background with the character's standing art) --- */
+.montd-story-cards { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); }
+.montd-story-card { display: flex; flex-direction: column; overflow: hidden; background: var(--hub-surface); border: 1px solid var(--hub-border); border-radius: var(--hub-radius-lg); }
+.montd-story-card__art { position: relative; display: block; aspect-ratio: 16 / 9; overflow: hidden; background: var(--hub-surface-raised); }
+.montd-story-card__bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.montd-story-card__art--banner .montd-story-card__bg { object-fit: contain; }
+.montd-story-card__chara { position: absolute; right: 4%; top: 6%; height: 135%; width: auto; max-width: none; pointer-events: none; }
+.montd-story-card__body { display: grid; gap: 10px; padding: 12px 14px 14px; }
+.montd-story-card__title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; font-size: 1rem; }
+.montd-story-card__title img { border-radius: var(--hub-radius-sm); }
+.montd-story-card__count { font-size: 12px; font-weight: 400; }

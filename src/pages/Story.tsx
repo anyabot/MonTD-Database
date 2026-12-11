@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { EmptyState, LoadState, Panel, SearchBox, TabPanel, UrlTabs } from '@altterisk/game-hub';
-import { displayName, img, storyGroupKey, useCharacters, useStoryIndex, type Character, type StoryEntry } from '../data';
+import { EmptyState, LoadState, SearchBox, TabPanel, UrlTabs } from '@altterisk/game-hub';
+import { displayName, img, storyBg, storyGroupKey, useArt, useCharacters, useEvents, useStoryIndex, type Character, type StoryEntry } from '../data';
 import { HUB, tx } from '../i18n';
 
 type Tab = 'main' | 'event' | 'unit' | 'other';
@@ -28,11 +28,17 @@ export function groupTitle(e: StoryEntry, cards: Map<number, Character>): string
 
 interface Group { key: string; title: string; icon?: number; list: StoryEntry[] }
 
+/** A group's picture: the event's banner, else the background its first story opens on; a character's group adds
+ *  her standing art. */
+interface GroupArt { src: string; banner?: boolean; chara?: string }
+
 /** Every story the game ships outside adult scenes, by main-story chapter, event, character and the rest. */
 export default function Story() {
   const [params, setParams] = useSearchParams();
   const { data, loading, error } = useStoryIndex();
   const { data: chars } = useCharacters();
+  const { data: events } = useEvents();
+  const { data: art } = useArt();
   const tab: Tab = TABS.some((t) => t.id === params.get('tab')) ? (params.get('tab') as Tab) : 'main';
   const q = params.get('q') ?? '';
   const set = (changes: Record<string, string | null>) => {
@@ -66,6 +72,23 @@ export default function Story() {
     });
   }, [data, tab, cards, q]);
 
+  const artOf = useMemo(() => {
+    const banner = new Map<number, string>();
+    for (const e of events ?? []) {
+      const files = art?.events.find((x) => x.id === e.banner)?.files;
+      const f = files?.find((x) => x.startsWith('banner_event')) ?? files?.[0];
+      if (e.banner && f) banner.set(e.id, img.event(e.banner, f));
+    }
+    return (g: Group): GroupArt | null => {
+      const ev = g.list[0].event;
+      if (ev && banner.has(ev)) return { src: banner.get(ev)!, banner: true };
+      const bg = g.list.find((e) => e.bg)?.bg;
+      const pose = g.icon != null ? chars?.find((c) => c.id === g.icon)?.poses?.[0]?.replace(/\.json$/, '') : undefined;
+      if (!bg && !pose) return null;
+      return { src: bg ? storyBg(bg, true) : '', chara: pose ? img.pose(pose, true) : undefined };
+    };
+  }, [events, art, chars]);
+
   const counts = useMemo(() => {
     const c: Record<string, number> = {};
     for (const e of data ?? []) c[e.kind] = (c[e.kind] ?? 0) + 1;
@@ -86,24 +109,36 @@ export default function Story() {
               <SearchBox value={q} onChange={(v) => set({ q: v || null })} label={tx('Search stories', 'ストーリーを検索')}
                 placeholder={tab === 'unit' ? tx('Search by character or story title', 'キャラクター名・タイトルで検索') : tx('Search by title', 'タイトルで検索')} />
               {!groups.length && <EmptyState title={tx('No stories match', '該当するストーリーがありません')} hint={tx('Try a different search.', '別の言葉で検索してください。')} />}
-              {groups.map((g) => (
-                <Panel key={g.key} title={(
-                  <span className="montd-story-group">
-                    {g.icon != null && <img src={img.char(g.icon, 0, true)} alt="" width={32} height={32} loading="lazy" />}
-                    {g.icon != null ? <Link to={`/characters/${g.icon}`}>{g.title}</Link> : g.title}
-                  </span>
-                )} note={`${g.list.length} ${g.list.length === 1 ? 'story' : 'stories'}`}>
-                  <ul className="montd-story-eps">
-                    {g.list.map((e) => (
-                      <li key={e.id}>
-                        <Link className="hub-btn hub-btn--sm" to={`/story/${e.id}`}>
-                          {e.side ? tx('Side story: ', 'サイドストーリー: ') : ''}{episodeTitle(e)}
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                </Panel>
-              ))}
+              <div className="montd-story-cards">
+                {groups.map((g) => {
+                  const a = artOf(g);
+                  return (
+                    <article key={g.key} className="montd-story-card">
+                      <Link className={`montd-story-card__art${a?.banner ? ' montd-story-card__art--banner' : ''}`} to={`/story/${g.list[0].id}`}
+                        aria-label={g.title} tabIndex={-1}>
+                        {a?.src && <img className="montd-story-card__bg" src={a.src} alt="" loading="lazy" />}
+                        {a?.chara && <img className="montd-story-card__chara" src={a.chara} alt="" loading="lazy" />}
+                      </Link>
+                      <div className="montd-story-card__body">
+                        <h2 className="montd-story-card__title">
+                          {g.icon != null && <img src={img.char(g.icon, 0, true)} alt="" width={28} height={28} loading="lazy" />}
+                          {g.icon != null ? <Link to={`/characters/${g.icon}`}>{g.title}</Link> : g.title}
+                          <span className="montd-muted montd-story-card__count">{g.list.length === 1 ? tx('1 story', '1話') : tx(`${g.list.length} stories`, `${g.list.length}話`)}</span>
+                        </h2>
+                        <ul className="montd-story-eps">
+                          {g.list.map((e) => (
+                            <li key={e.id}>
+                              <Link className="hub-btn hub-btn--sm" to={`/story/${e.id}`}>
+                                {e.side ? tx('Side story: ', 'サイドストーリー: ') : ''}{episodeTitle(e)}
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
             </div>
           </TabPanel>
         </>
