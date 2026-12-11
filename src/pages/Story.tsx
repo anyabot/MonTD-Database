@@ -16,11 +16,11 @@ export function cardCharacters(chars: Character[] | undefined): Map<number, Char
 }
 
 /** A story's name within its group: main-story titles repeat their chapter ("序章_01話前半", "１章_01話前半"). */
-export const episodeTitle = (e: StoryEntry) => (e.kind === 'main' ? e.title.replace(/^[^_]+_/, '') : e.title);
+export const episodeTitle = (e: StoryEntry) => (e.kind === 'main' ? e.title.replace(/^[^_]+_\s*/, '').replace(/^(?:Prologue|Chapter \d+) · /, '') : e.title);
 
 /** The heading of a story's group. */
 export function groupTitle(e: StoryEntry, cards: Map<number, Character>): string {
-  if (e.kind === 'main') return e.chapter ?? '';
+  if (e.kind === 'main') return e.chapterEn ?? e.chapter ?? '';
   if (e.kind === 'unit') { const c = cards.get(e.card ?? 0); return c ? displayName(c) : `Card ${e.card}`; }
   return [e.group, e.sub].filter(Boolean).join(' · ') || 'Other';
 }
@@ -74,7 +74,7 @@ export default function Story() {
   return (
     <>
       <h1 className="montd-page-title">Story</h1>
-      <p className="montd-muted">The game's scenario text, in Japanese. Adult scenes are left out.</p>
+      <p className="montd-muted">The game's scenario text: English where translated, Japanese otherwise (Settings › Game text switches). Adult scenes are left out.</p>
       <LoadState loading={loading} error={error} />
       {data && (
         <>

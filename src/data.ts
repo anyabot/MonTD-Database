@@ -473,6 +473,8 @@ export const MISSION_TYPE: Record<number, string> = {
  *  character episodes the card they belong to (side = a second, side story); the rest a group (and sub-group). */
 export interface StoryEntry {
   id: string;
+  /** the main-story chapter in English (chapter is the game's, used to group) */
+  chapterEn?: string;
   kind: 'main' | 'event' | 'unit' | 'other';
   title: string;
   order: number;

@@ -36,13 +36,16 @@ export default function StoryDetail() {
     const by = new Map<string, Set<number>>();
     for (const c of chars ?? []) {
       if (!c.card || !c.name) continue;
-      if (!by.has(c.name)) by.set(c.name, new Set());
-      by.get(c.name)!.add(c.card);
+      // the Japanese name, and the English one the English story uses
+      for (const n of new Set([c.name, c.nameEn].filter(Boolean) as string[])) {
+        if (!by.has(n)) by.set(n, new Set());
+        by.get(n)!.add(c.card);
+      }
     }
     // in a character's own story, her name is her even when other cards share it
     const own = e?.kind === 'unit' ? cards.get(e.card ?? 0) : undefined;
     return (name: string) => {
-      if (own && own.name === name) return own;
+      if (own && (own.name === name || own.nameEn === name)) return own;
       const set = by.get(name);
       return set?.size === 1 ? cards.get([...set][0]) : undefined;
     };

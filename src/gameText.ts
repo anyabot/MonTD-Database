@@ -13,6 +13,8 @@ export const useGameText = (): GameText => gameTextSetting.use()[0];
 type Tl = (s: string | undefined) => string | undefined;
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
+const STORY = /^story\/(?!index$)/;
+
 /** Per data file: put English into the fields players read; the Japanese stays as `<field>Ja` where code needs it. */
 const FIELDS: Record<string, (d: Any, tl: Tl) => void> = {
   wallets: (d, tl) => { for (const k in d) d[k] = [tl(d[k][0]), d[k][1]]; },
@@ -26,6 +28,8 @@ const FIELDS: Record<string, (d: Any, tl: Tl) => void> = {
   missions: (d, tl) => { for (const m of d) m[2] = tl(m[2]); },
   characters: (d, tl) => { for (const c of d) { c.text = tl(c.text); c.awakeBonus = tl(c.awakeBonus); } },
   beasts: (d, tl) => { for (const b of d.beasts) b.text = tl(b.text); },
+  // chapter stays (stories are grouped and matched by it); chapterEn is shown
+  'story/index': (d, tl) => { for (const e of d) { e.title = tl(e.title); e.group = tl(e.group); e.sub = tl(e.sub); if (e.chapter) e.chapterEn = tl(e.chapter); } },
   // the Japanese maps (tribe, element, trait, jobSystem) stay: code finds ids by them; their English maps get filled
   effectnames: (d, tl) => {
     for (const k of ['traitEn', 'tribeEn', 'jobSystemEn', 'token', 'skillName']) for (const id in d[k] ?? {}) d[k][id] = tl(d[k][id]);
@@ -55,7 +59,10 @@ export function translatingLoader(raw: JsonLoader): JsonLoader {
       if (!p) {
         const [base, lang] = name.split('@');
         const fix = lang === 'en' ? FIELDS[base] : undefined;
-        p = fix
+        p = lang === 'en' && STORY.test(base)
+          // a story's English copy, else the story as it is
+          ? raw.load(`${base}.en`).catch(() => raw.load(base))
+          : fix
           ? Promise.all([raw.load(base), raw.load<Record<string, string>>(`tl/${base}`).catch(() => ({}))]).then(([d, map]) => {
             const c = structuredClone(d);
             fix(c, (s) => (typeof s === 'string' ? (map as Record<string, string>)[s] ?? s : s));
@@ -78,4 +85,4 @@ export function translatingLoader(raw: JsonLoader): JsonLoader {
 export const rawLoader = createJsonLoader({ urls: (name) => [`/data/${name}.json`] });
 
 /** "shops" -> "shops@en" in English mode, for files that carry game text. */
-export const tlName = (name: string, lang: GameText) => (lang === 'en' && FIELDS[name] ? `${name}@en` : name);
+export const tlName = (name: string, lang: GameText) => (lang === 'en' && (FIELDS[name] || STORY.test(name)) ? `${name}@en` : name);
