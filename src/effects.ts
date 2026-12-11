@@ -485,6 +485,24 @@ function statusText(id: number, v: number): string | null {
   }
 }
 
+/** A line for n identical talents: n hits of damage; an ailment rolled n times (the chance of at least one hit),
+ *  or its buildup added n times. A sure or instant effect stays as it is. */
+function repeated(text: string, n: number, damage: boolean): string {
+  if (/^Defeated instantly/.test(text) || Number(text.match(NUM)?.[0]) >= 999999) return text;
+  if (damage) return `${text}, ${n} hits`;
+  const chance = /(\d+(?:\.\d+)?)% chance/.exec(text);
+  if (chance) {
+    const c = Number(chance[1]);
+    if (c >= 100) return text;
+    const all = Math.round((1 - (1 - c / 100) ** n) * 1000) / 10;
+    return text.replace(chance[0], `${c}% chance, rolled ${n} times: ${all}% overall`);
+  }
+  return `${text}, ${n} times`;
+}
+
+/** Actions whose identical copies add up (more damage, another ailment roll and buildup). */
+const REPEAT_STACKS = /^(DirectAttack|Add(?!Talent|GeneralBuffDebuff))/;
+
 /** One readable line per visible talent of a skill or ability, at a skill level (abilities: as listed). */
 export function effectsOf(talents: TalentParams, fx: Fx[] | undefined, names: EffectNames, level?: number, skill?: SkillDef, depth = 0): EffectLine[] {
   if (!fx) return [];
@@ -498,7 +516,13 @@ export function effectsOf(talents: TalentParams, fx: Fx[] | undefined, names: Ef
   fx.forEach((f, i) => {
     if (names.action[f[0]] === 'AddTalent') givers.set(talentValue(talents[i], 0, 0, rate, addRate) ?? 0, f);
   });
+  // identical talents (same effect, conditions and values) each run: "2回" damage is two identical damage talents
+  // (魔王の暴虐), a 6-hit volley six (セーラー服とガトリング), and each ailment copy rolls and adds its buildup again.
+  // Settings ("Fixed"), switches and instant defeat do not add up; those repeats show once.
+  const same = fx.map((f, i) => JSON.stringify([f, talents[i]]));
   fx.forEach(([id, timing, range, trigOwn, act], i) => {
+    const stacks = REPEAT_STACKS.test(names.action[id] ?? '');
+    if (stacks && same.indexOf(same[i]) !== i) return;
     const given = [...trigOwn, ...act].find((c) => c[0] === giveTalent && givers.has(c[1][0] ?? 0));
     const giver = given ? givers.get(given[1][0] ?? 0) : undefined;
     const trig = giver ? [...giver[3], ...giver[4], ...trigOwn] : trigOwn;
@@ -521,6 +545,8 @@ export function effectsOf(talents: TalentParams, fx: Fx[] | undefined, names: Ef
     }
     else text = statusText(id, p(0) ?? 0) ?? (names.action[id] ? actionText(names.action[id], p, names, depth, names.range[range]) : null);
     if (!text) return;
+    const reps = stacks ? same.filter((s) => s === same[i]).length : 1;
+    if (reps > 1) text = repeated(text, reps, /^DirectAttack/.test(names.action[id] ?? ''));
     // conditions sharing an or-group option ('|1') are alternatives: "on Water tiles or on Wind tiles"
     const conds: string[] = [];
     const groups = new Map<string, number>();
