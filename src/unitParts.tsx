@@ -348,13 +348,35 @@ export function HowToGet({ c }: { c: Character }) {
   );
 }
 
+/** What each key of a target order puts first; aggro keys compare effects that raise or lower it. */
+const TARGET_KEY: Record<number, string> = {
+  [-4000]: tx('highest aggro', '狙われやすさが高い'),
+  [-4001]: tx('highest ranged aggro', '遠距離攻撃の狙われやすさが高い'), [-2]: tx('tokens', 'トークン'), [-1]: tx('units', 'ユニット'),
+  [-4]: tx('flying', '飛行'), [-1000]: tx('lowest HP %', 'HP割合が低い'), [-1001]: tx('highest current HP', '現在HPが高い'), [-1002]: tx('highest max HP', '最大HPが高い'),
+  3001: tx('nearest to the core', '拠点に近い'), [-3001]: tx('farthest from the core', '拠点から遠い'),
+};
+
+/** Who an enemy (or, with `unit`, a player's unit) attacks first: each step only decides between targets the steps
+ *  before it leave equal. */
+export function TargetOrder({ sort, names, unit }: { sort: number | undefined; names: EffectNames | undefined; unit?: boolean }) {
+  const own: Record<number, string> = unit
+    ? { [-2000]: tx('enemies it blocks', 'ブロック中の敵'), [-4003]: tx('appeared last', '最後に出現') }
+    : { [-2000]: tx('the unit blocking it', 'ブロックしているユニット'), [-4003]: tx('deployed last', '最後に配置') };
+  const keys = (names?.sort?.[sort ?? 0] ?? []).map((k) => own[k] ?? TARGET_KEY[k]).filter(Boolean);
+  if (!keys.length) return null;
+  return <p className="montd-note"><strong>{tx('Picks targets by', '攻撃対象の優先順')}</strong>: {keys.join(' › ')}</p>;
+}
+
 /** Every rank of the character's class chain: its class ability (changes with each class change) and, for classes with
  *  an ACT gauge, its charge skill. */
 export function ClassAbilities({ c, names, talents }: { c: Character; names: Names; talents: Talents }) {
   const chain = chainOf(c, names);
+  const fxNames = useEffects();
   if (!chain.length) return null;
   return (
     <Panel title={tx('Class abilities', 'クラスアビリティ')} note={tx('The class ability changes with each class change; classes with an ACT gauge add a charge skill.', 'クラスアビリティはクラスチェンジごとに変わります。ACTゲージを持つクラスにはチャージスキルがあります。')}>
+      {/* every rank of a class shares one order */}
+      <TargetOrder sort={names.class[chain[0]]?.sort} names={fxNames ?? undefined} unit />
       <div className="montd-skills">
         {chain.map((j, i) => {
           const cls = names.class[j];

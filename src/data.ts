@@ -101,6 +101,8 @@ export interface ClassInfo {
   block: number;
   range: number;
   interval: number;
+  /** how it orders its targets (effectnames.sort) */
+  sort?: number;
   /** the class's missile (effectnames.missile: its splash) */
   missile?: number;
   ability?: number;
