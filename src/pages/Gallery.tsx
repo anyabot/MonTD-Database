@@ -84,7 +84,7 @@ export default function Gallery() {
         tabs={TABS.map(([k, l]) => ({ id: k, label: l, count: count(k) }))} />
       {tab === 'story' ? (
         <>
-          <p className="montd-note">{tx('Every character the story shows, humans and other story-only characters included, as a still in its default expression. Open a character\'s page to play the expressions.', 'ストーリーに登場する全キャラクター（人間などストーリーのみのキャラクターも含む）を通常表情の静止画で。表情の切り替えはキャラクターのページで。')}</p>
+          <p className="montd-note">{tx('Every character the story shows, humans and other story-only characters included, as a still in its default expression. Play a character\'s expressions in the Viewer.', 'ストーリーに登場する全キャラクター（人間などストーリーのみのキャラクターも含む）を通常表情の静止画で。表情の切り替えはビューアで。')}</p>
           <FilterRow label={tx('Who', '対象')}>
             {WHO.map(([k, l]) => (
               <FilterChip key={k || 'all'} active={who === k} onClick={() => set('who', k || null)}

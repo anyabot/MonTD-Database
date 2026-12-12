@@ -116,7 +116,7 @@ export default function Home() {
         eyebrow={tx('Monster Musume TD', 'モンスター娘TD')}
         title={SITE_NAME}
         sub={tx('Characters with skills and stat calculator, stages with drops, Divine Beasts, exchange shops and gachas, from the game\'s own files.', 'スキルとステータス計算付きのキャラクター、ドロップ付きのステージ、獣神、交換所、ガチャ。ゲームのファイルから作成。')}
-        links={[{ href: '/characters', label: tx('Characters', 'キャラクター') }, { href: '/stages', label: tx('Stages', 'ステージ') }, { href: '/gallery', label: tx('Gallery', 'ギャラリー') }]}
+        links={[{ href: '/characters', label: tx('Characters', 'キャラクター') }, { href: '/stages', label: tx('Stages', 'ステージ') }, { href: '/viewer', label: tx('Viewer', 'ビューア') }, { href: '/gallery', label: tx('Gallery', 'ギャラリー') }]}
         renderLink={renderLink}
       />
       <NowRunning />

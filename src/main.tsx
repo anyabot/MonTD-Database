@@ -9,6 +9,8 @@ import Characters from './pages/Characters';
 import CharacterDetail from './pages/CharacterDetail';
 import Equipment from './pages/Equipment';
 import Gallery from './pages/Gallery';
+import Viewer from './pages/Viewer';
+import Changelog from './pages/Changelog';
 import Story from './pages/Story';
 import StoryDetail from './pages/StoryDetail';
 import SubSkills from './pages/SubSkills';
@@ -64,6 +66,8 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route path="buffs" element={<Buffs />} />
           <Route path="get/:kind/:key" element={<Source />} />
           <Route path="gallery" element={<Gallery />} />
+          <Route path="viewer" element={<Viewer />} />
+          <Route path="changelog" element={<Changelog />} />
           <Route path="story" element={<Story />} />
           <Route path="story/:id" element={<StoryDetail />} />
           <Route path="*" element={<NotFound />} />

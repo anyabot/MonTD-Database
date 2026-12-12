@@ -5,6 +5,8 @@ import {
 import { HUB, LANG, LANG_CONFIG, SUGGEST, saveLang, setLang, tx } from './i18n';
 import { HUB_GAME } from './data';
 import { charQuerySuggest, loadPreview, previewKey, renderPreview, searchEntries } from './hubExtras';
+import { useUnseenReleases } from './changelog';
+import { ChangelogDialog } from './pages/Changelog';
 import { LIST_META } from './meta';
 import { usePageMeta } from './usePageMeta';
 
@@ -31,7 +33,8 @@ const GROUPS: [title: string | null, items: [href: string, label: string, icon: 
     ['/weather', tx('Weather', '天候'), 'weather'], ['/exchange', tx('Exchange', '交換所'), 'collection'], ['/gachas', tx('Gachas', 'ガチャ'), 'gacha'],
     ['/missions', tx('Missions', 'ミッション'), 'quests'],
   ]],
-  [tx('Art', 'アート'), [['/gallery', tx('Gallery', 'ギャラリー'), 'banners'], ['/story', tx('Story', 'ストーリー'), 'story']]],
+  [tx('Art', 'アート'), [['/viewer', tx('Viewer', 'ビューア'), 'people'], ['/gallery', tx('Gallery', 'ギャラリー'), 'banners'], ['/story', tx('Story', 'ストーリー'), 'story']]],
+  [tx('Site', 'サイト'), [['/changelog', tx("What's new", '更新情報'), 'changelog']]],
 ];
 const NAV = GROUPS.flatMap(([, items]) => items);
 
@@ -43,9 +46,13 @@ export default function App() {
   const { pathname } = useLocation();
   usePageMeta(LIST_META[pathname.replace(/\/$/, '')] ?? null);
   const navigate = useNavigate();
+  const unseen = useUnseenReleases();
   const menu: HubMenuGroup[] = GROUPS.map(([title, items]) => ({
     title: title ?? undefined,
-    items: items.map(([href, label, icon]) => ({ href, label, icon, active: isActive(pathname, href) })),
+    items: items.map(([href, label, icon]) => ({
+      href, label, icon, active: isActive(pathname, href),
+      ...(href === '/changelog' && unseen > 0 ? { badge: unseen, badgeLabel: tx(unseen === 1 ? '1 unseen update' : `${unseen} unseen updates`, `未読の更新${unseen}件`) } : {}),
+    })),
   }));
   return (
     <SiteShell
@@ -91,6 +98,7 @@ export default function App() {
       }}
     >
       <Outlet />
+      <ChangelogDialog />
       <EntityPreview match={previewKey} load={loadPreview} render={renderPreview} loadingLabel={tx('Loading…', '読み込み中…')} />
     </SiteShell>
   );

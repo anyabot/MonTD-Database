@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Breadcrumbs, EmptyState, InfoBox, LevelControl, LoadState, PageHeader, Panel, routerLinks } from '@altterisk/game-hub';
-import { img, useBeasts, useNames, useTalents, useWallets, type RecipeLevel } from '../data';
+import { img, modelLabel, useBeasts, useNames, useTalents, useWallets, type RecipeLevel } from '../data';
 import { SpineView, type SpineEntry } from '../SpineView';
 import { EffectList, MaterialList, SkillPanel, TalentText, useEffects } from '../unitParts';
 import { effectsOf } from '../effects';
@@ -12,7 +12,6 @@ import { HUB, JA, tx } from '../i18n';
 
 const renderLink = routerLinks(Link, 'to');
 const sec = (frames?: number) => (frames ? `${Math.round(frames / 6) / 10}${tx('s', '秒')}` : '—');
-const artLabel = (f: string) => (f.startsWith('ch_') ? tx('Battle sprite', 'バトルキャラ') : `${tx('Story art · Pose', '立ち絵 · ポーズ')} ${Number(/_(\d+)\.\w+$/.exec(f)?.[1] ?? 0) + 1}`);
 
 /** A levelled passive shown like a skill: values at the chosen level. */
 const asSkill = (a: AbilityDef): SkillDef => ({
@@ -61,7 +60,7 @@ export default function BeastDetail() {
       </>
     );
   }
-  const spine: SpineEntry[] = b.art.map((f) => ({ file: f, label: artLabel(f) }));
+  const spine: SpineEntry[] = b.art.map((f) => ({ file: f, label: modelLabel(f) }));
   const pSkill = passive ? asSkill(passive) : undefined;
   const pLevel = Math.min(level ?? pSkill?.maxLevel ?? 1, pSkill?.maxLevel ?? 1);
 

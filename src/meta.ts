@@ -40,6 +40,8 @@ export const LIST_META: Record<string, PageMeta> = {
   '/gachas': page('Gachas', 'ガチャ', 'Monster Musume TD gachas: periods, costs, featured characters and line-ups.', 'モンスター娘TDのガチャ。期間、価格、ピックアップ、排出キャラクター。'),
   '/missions': page('Missions', 'ミッション', 'Monster Musume TD missions: normal, daily, weekly and event missions with their rewards.', 'モンスター娘TDのミッション。通常・デイリー・ウィークリー・イベントと報酬。'),
   '/buffs': page('Buffs', 'バフ', 'Which Monster Musume TD characters give the biggest of each effect: attack, damage, defense, cost and more.', 'モンスター娘TDで効果ごとに最大のバフを持つキャラクター。攻撃、ダメージ、防御、コストなど。'),
+  '/viewer': page('Viewer', 'ビューア', 'Play every Monster Musume TD character, outfit and Divine Beast model: story art expressions and battle sprite animations, with recording and stills.', 'モンスター娘TDの全キャラクター・衣装・獣神のモデルを再生。立ち絵の表情とバトルキャラのアニメーション、録画と静止画の保存。'),
+  '/changelog': page("What's new", '更新情報', 'New features of the Monster Musume TD database, newest first.', 'モンスター娘TDデータベースの新機能を新しい順に。'),
   '/story': page('Story', 'ストーリー', 'Monster Musume TD story text: the main story, event stories and every character\'s stories.', 'モンスター娘TDのストーリー。メイン、イベント、キャラクターストーリー。'),
   '/gallery': page('Gallery', 'ギャラリー', 'Monster Musume TD gallery art, story art, announcement images and event banners.', 'モンスター娘TDのギャラリー、立ち絵、お知らせ画像、イベントバナー。'),
 };

@@ -166,6 +166,8 @@ export const RARITY_TIER: Record<string, UnitTier> = {
 
 /** English name first, then the game's own, then "No. 10006". */
 export const displayName = (c: Character) => c.nameEn ?? c.name ?? `No. ${c.id}`;
+/** A model file's name: "Battle sprite" or "Story art · Pose 2". */
+export const modelLabel = (f: string) => (f.startsWith('ch_') ? tx('Battle sprite', 'バトルキャラ') : `${tx('Story art · Pose', '立ち絵 · ポーズ')} ${Number(/_(\d+)\.\w+$/.exec(f)?.[1] ?? 0) + 1}`);
 /** The class's English name, falling back to the game's. */
 export const className = (n: Names | undefined, id: number | undefined) => (id != null ? (n?.class[id]?.en ?? n?.class[id]?.name) : undefined);
 

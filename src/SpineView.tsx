@@ -1,4 +1,4 @@
-// The character page's animation viewer, built from the hub's canvas viewer parts (DESIGN.md "Canvas viewers").
+// The animation player of the Viewer, character and beast pages, built from the hub's canvas viewer parts (DESIGN.md "Canvas viewers").
 // The build converts the game's Spine 3.8 skeletons to 4.2 JSON with premultiplied atlases, so the hub's
 // spine-pixi-v8 path reads them directly.
 import { artUrl } from './assets';
@@ -81,9 +81,15 @@ export function defaultAnimation(names: string[]): string {
   return names.find((n) => /^wait$/i.test(n)) ?? names.find((n) => /^idle/i.test(n)) ?? names[0] ?? '';
 }
 
-export function SpineView({ entries, height = '64vh' }: { entries: readonly SpineEntry[]; height?: string }) {
+export function SpineView({ entries, height = '64vh', start, onPick }: {
+  entries: readonly SpineEntry[]; height?: string;
+  /** the model and animation to open with (a shared link); ones that do not exist fall back to the defaults */
+  start?: { file?: string; animation?: string };
+  /** called when the reader picks a model or an animation */
+  onPick?: (file: string, animation: string) => void;
+}) {
   const options: SelectOption[] = useMemo(() => entries.map((e) => ({ value: e.file, label: e.label })), [entries]);
-  const [file, setFile] = useState(entries[0]?.file ?? '');
+  const [file, setFile] = useState(start?.file ?? entries[0]?.file ?? '');
   const current = entries.some((e) => e.file === file) ? file : entries[0]?.file ?? '';
   const stemBase = current.replace(/\.\w+$/, '');
 
@@ -94,7 +100,7 @@ export function SpineView({ entries, height = '64vh' }: { entries: readonly Spin
   const [animations, setAnimations] = useState<string[]>([]);
   const [skins, setSkins] = useState<string[]>([]);
   const [skin, setSkin] = useState('');
-  const [animation, setAnimation] = useState('');
+  const [animation, setAnimation] = useState(start?.animation ?? '');
   const [loop, setLoop] = useState(true);
   const [playing, setPlaying] = useState(true);
   const [speed, setSpeed] = useState(1);
@@ -313,7 +319,7 @@ export function SpineView({ entries, height = '64vh' }: { entries: readonly Spin
         <ControlSection title={tx('Model', 'モデル')}>
           {options.length > 1 && (
             <ControlRow label={tx('Model', 'モデル')}>
-              <OverlaySelect icon="body" value={current} options={options} minW="0" label={tx('Model', 'モデル')} onChange={setFile} />
+              <OverlaySelect icon="body" value={current} options={options} minW="0" label={tx('Model', 'モデル')} onChange={(v) => { setFile(v); onPick?.(v, animation); }} />
             </ControlRow>
           )}
           {skins.length > 1 && (
@@ -326,7 +332,7 @@ export function SpineView({ entries, height = '64vh' }: { entries: readonly Spin
         <ControlSection title={tx('Playback', '再生')}>
           <ControlRow label={tx('Animation', 'アニメーション')}>
             <OverlaySelect icon="body" value={animation} minW="0" label={tx('Animation', 'アニメーション')}
-              options={animations.map((a) => ({ value: a, label: a }))} onChange={setAnimation} />
+              options={animations.map((a) => ({ value: a, label: a }))} onChange={(v) => { setAnimation(v); onPick?.(current, v); }} />
           </ControlRow>
           <ControlRow label={tx('Speed', '速度')}>
             <OverlaySelect icon="speed" value={String(speed)} options={SPEED_OPTIONS} minW="0" label={tx('Playback speed', '再生速度')}
