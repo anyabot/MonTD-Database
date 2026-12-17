@@ -1,13 +1,13 @@
 {
- "built": "2026-12-16",
+ "built": "2026-12-17",
  "counts": {
-  "characters": 611,
-  "battleSprites": 611,
-  "storyArt": 1222,
+  "characters": 614,
+  "battleSprites": 614,
+  "storyArt": 1228,
   "equipment": 152,
   "unique": 228,
   "gallery": 210,
   "announce": 307,
-  "events": 121
+  "events": 122
  }
 }
